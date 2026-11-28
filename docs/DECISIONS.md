@@ -1,0 +1,100 @@
+# Decisions
+
+Tradeoff log. Each entry gives the decision, the alternatives, and why. New entries are appended. Superseded entries are marked, not deleted.
+
+## D1: Canvas (`useCanvas`) over Yjs for the map
+- **Alternatives:** Yjs shared doc; plain records with x/y columns.
+- **Why:** topic nodes are independent shapes, so per-shape last-write-wins is fine. Canvas gives per-peer undo and peer viewports built in. Records-with-x/y would mean hand-building undo, viewports, and live drag.
+
+## D2: Topics live in records; the canvas holds layout only
+- **Alternatives:** topic title and summary in shape props.
+- **Why:** AI generation, confidence, assessments and sessions all reference stable `topicId`s without parsing canvas state, and records get RBAC and queries. Shapes carry only `props.topicId` (nodes) or `{fromTopicId,toTopicId,kind}` (edges).
+
+## D3: Confidence in its own collection, not shape props
+- **Alternatives:** a ratings map inside the node's props.
+- **Why:** last-write-wins on a shared shape would overwrite other members' ratings. Separate rows with `userBound` + `uniqueOn` give one row per member per topic that only that member can change.
+
+## D4: AI output is written only by server actions
+- **Alternatives:** the client calls AI and writes the rows itself.
+- **Why:** with `create: false` on `questions`, and `outline` outside the host's `writableFields`, clients can't forge AI output. The action checks membership or host status first.
+
+## D5: AI billed to the app owner, gated by sign-in + membership
+- **Alternatives:** caller pays (`authToken`); no gating.
+- **Why:** reviewers can try the app without DeepSpace credits. Membership gating, the zero-topics rule on `generateMap`, and the two-calls-per-session limit bound the spend so anonymous traffic can't run up the bill.
+
+## D6: One-shot structured generation that humans then edit, not a chatbot
+- **Alternatives:** the scaffold AI chat (`add ai-chat`) as the main surface.
+- **Why:** the shared map is the product. AI only bootstraps it, and structured output is testable and validated.
+
+## D7: Outline generated after the pre-test
+- **Alternatives:** generate it from self-ratings at session start.
+- **Why:** it reflects actual mistakes, not just self-perception. Cost: one extra AI call and a short wait between phases.
+
+## D8: Host-driven sessions; the timer is `blockStartedAt`
+- **Alternatives:** self-paced sessions; a ticking server counter.
+- **Why:** a real live session. Storing a timestamp keeps refreshes and late joiners correct without a write every second. Cost: the session depends on the host. There's no hand-off in v1, but the host can rejoin because state is in records.
+
+## D9: Group isolation with the SDK `'team'` permission level and `team_members`
+- **Alternatives:** a `memberships` collection plus client-side filtering (not a security boundary); a RecordScope per group (needs custom route gating, since roles in a fresh room default to member for everyone).
+- **Why:** it's the documented primitive and is enforced at SQL level in the record room. The docs fix the name `team_members` and the columns `teamId`/`userId`/`status`, which supersedes the spec's `memberships`.
+
+## D10: Group creation and joining go through server actions
+- **Alternatives:** client `create` on `groups`/`team_members`.
+- **Why:** `create` is role-only and not membership-checked, so client-creatable `team_members` would let anyone join any group. `joinGroup` validates the invite code.
+
+## D11: Accept the create-gap for client-written group rows
+- **Alternatives:** send every topic, assessment, confidence and answer write through an action.
+- **Why:** the SDK doesn't membership-check `create`, so someone who knows a `groupId` could insert rows into that group. The impact is low (spam rows; they can't read anything else), and wrapping every write in an action costs time we don't have. Documented as a known gap. The fix later is actions or an SDK-level team check on create.
+
+## D12: Lock both the canvas and presence WebSocket routes to group members
+- **Alternatives:** leave the scaffold defaults.
+- **Why:** by default anonymous users can read any canvas as a viewer and any signed-in user can write to one. Presence peers include `userEmail`. One shared `lookupMembership` helper, following the scaffold's own Yjs-route pattern.
+
+## D13: Deleting a node removes the shape only; the topic becomes unplaced
+- **Alternatives:** node delete also deletes the topic record.
+- **Why:** canvas undo is per peer and can't bring back a deleted record, so cascading deletes would leave orphan shapes after undo. The Unplaced tray makes permanent deletion explicit.
+
+## D14: AI uses local topic keys; the server maps them to recordIds and drops dangling references
+- **Alternatives:** refer to topics by title (the original spec); fail the whole response on any bad reference.
+- **Why:** titles are fragile (case, punctuation, duplicates). Dropping one bad edge beats failing a good map.
+
+## D15: Pre-test and post-test questions generated in one call
+- **Alternatives:** a separate post-test call later.
+- **Why:** two AI calls per session instead of three, and no wait before the post-test. Post questions are readable early, but answer keys already are (D17), so there's no new exposure.
+
+## D16: No stored `answers.correct`
+- **Alternatives:** the client writes `correct`.
+- **Why:** it would be forgeable and redundant. It's computed from `questions.correctIndex`.
+
+## D17: Known gap: answer keys are readable by group members
+- **Alternatives:** server-side grading with a hidden key collection.
+- **Why:** fine for a study tool among friends. Server-side grading is listed under next steps.
+
+## D18: Map generation only while the group has no topics
+- **Alternatives:** append or merge into an existing map.
+- **Why:** merge semantics (duplicates, layout, existing ratings) are a time sink. It also caps owner-billed spend.
+
+## D19: Model `claude-sonnet-5-5`, checked through the SDK catalog; `generateText` + `Output.object`
+- **Alternatives:** the catalog default `claude-opus-5-5` (slower and pricier for one-shot extraction); `generateObject` (deprecated in `ai@7`); a hardcoded allowlist.
+- **Why:** a good speed/quality balance for extraction and quizzes. `getDeepSpaceAIModel` keeps us on the installed catalog. Structured output through the proxy is undocumented, so M2 starts with a spike and has a JSON-prompt fallback.
+
+## D20: Member display names stored on `team_members`
+- **Alternatives:** set `roster: 'read-policy'` on users (names then show as Unknown, because users read is `'own'`); broaden users read (leaks email).
+- **Why:** member lists work without touching the users privacy defaults. Known gap: the default `useUsers()` directory still exposes names and avatars app-wide.
+
+## D21: Syllabus file upload reads text in the browser; materials go to managed knowledge
+- **Alternatives:** R2 via `useR2Files`.
+- **Why:** R2 has no group scope (`self` = uploader only, `app` = world-readable). `.txt`/`.md` read with `File.text()` feeds the paste flow. PDFs are out of scope.
+
+## D22: Admin gets the same rules as member on group collections
+- **Alternatives:** `admin: read true` for debugging.
+- **Why:** keeps "visible only to group members" literally true, even for the owner account. Debug through actions or logs.
+
+## Excluded features
+| Feature | Why left out |
+|---|---|
+| Payments | Nothing to charge for; AI is owner-billed (D5). |
+| LiveKit audio/video | Groups already meet on Discord/Zoom; it isn't the core loop. |
+| Messaging channels | Off the core loop; node comments (stretch) fit the product better. |
+| Cron reminders | Outside the core loop; adds an email dependency. |
+| Per-user Google API consent (`requiresOAuth`) | Not needed. Google/GitHub **sign-in** is already in the built-in auth. |

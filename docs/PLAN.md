@@ -1,0 +1,129 @@
+# Plan
+
+Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **committed, deployed (after you approve the deploy), and checked in two browsers**. Finish a milestone end to end before starting the next. If a timebox is blown, apply the [cut list](SPEC.md#cut-list-if-behind-schedule-cut-in-this-order).
+
+## Before M1 (you)
+- [ ] Create two test accounts (your OAuth CLI session is required, so the passwords stay with you):
+  `npx deepspace test accounts create --email <a>@deepspace.test --password <pw> --name "Alice"` (and "Bob").
+  Or use two real logins (Google + GitHub) in two browser profiles.
+- [ ] Browser setup for the checklists: **A** = normal window, **B** = a separate profile or incognito. **C** (non-member) = a third signed-in account, when a checklist says so.
+
+## Deploy checkpoint (same for every milestone)
+1. `npx tsc --noEmit` and `npx deepspace test run` are green. A schema-lint warning counts as a failure.
+2. Commit (deploy refuses a dirty tree).
+3. **Ask you**, then `npx deepspace deploy`.
+4. Run the milestone's two-browser checklist on the live `*.app.space` URL.
+5. Append to `docs/AGENT_LOG.md`.
+
+---
+
+## M1: Groups, invite links, membership-scoped permissions (timebox: 18:15 to 19:15)
+**Build:**
+- Schemas `groups` and `team_members`.
+- `src/server/membership.ts`.
+- Actions `createGroup` and `joinGroup`.
+- Pages `/groups` (list + create), `/g/:groupId` (shell + invite link + member list), `/join/:code`. All under `(protected)`.
+
+**Acceptance:**
+- Creating a group writes one `groups` row and one owner `team_members` row. `createdBy` is the caller (closes ARCHITECTURE §9 #16).
+- `joinGroup` is idempotent and returns 4xx for a bad code.
+- A non-member gets no `groups`/`team_members` rows over the socket.
+- A client `create` on `team_members` is refused (permission toast).
+- `api.spec.ts`: actions return 401 without a token. `collab.spec.ts`: B joins via the link and sees the group. C sees nothing.
+
+**Two-browser checklist:**
+- [ ] A creates "Calc II" and copies the invite link.
+- [ ] B opens the link, is prompted to sign in, and lands in the group. The member list shows A and B in both browsers.
+- [ ] Check ARCHITECTURE §9 #14: does B's group list update live after joining, or only after the forced navigation? Record the result.
+- [ ] C (non-member) opens `/g/<id>` and sees "not a member". Network tab: no group rows arrive.
+- [ ] B refreshes and is still a member.
+
+## M2: Paste syllabus → AI → topics + assessments → nodes on canvas (timebox: 19:15 to 20:30)
+**Build, in this order:**
+1. **Spike (≤20 min):** one `generateText` + `Output.object` call through `createDeepSpaceAI` in dev. If it fails, switch to the JSON-prompt fallback. Record the result in DECISIONS D19 and the AGENT_LOG.
+2. Schemas `topics` and `assessments`. `src/ai/generate.ts`. `SyllabusMapSchema`. Action `generateMap`.
+3. Group page: paste panel (shown only when there are 0 topics), progress state, inline error + Retry.
+4. Basic canvas render of topic nodes and edges. Initial layout placed by the generating client.
+5. Assessments panel: edit title, date and covered topics.
+
+**Acceptance:**
+- A real syllabus (keep one in `tests/fixtures/syllabus.txt`) yields 8 to 15 topics with nodes and edges on the canvas.
+- Invalid or dangling AI references are dropped, not fatal.
+- Failure path: an invalid response is retried once, then the inline error + Retry appears (test by forcing a bad model id or a schema mismatch in dev).
+- Calling `generateMap` again on a group that already has topics is refused.
+- A non-member calling `generateMap` with a known `groupId` is refused.
+
+**Two-browser checklist:**
+- [ ] A pastes the syllabus and clicks Generate. A sees progress, then the map.
+- [ ] B (already on the group page) sees the topics and assessments appear without a refresh, and the nodes appear on the canvas.
+- [ ] B edits an assessment date. A sees the change live.
+- [ ] The Generate panel is gone for both once topics exist.
+
+## M3: Live canvas editing with locked-down room access (timebox: 20:30 to 21:30)
+**Build:**
+- `requireGroupMember` on `/ws/canvas/:docId` and `/ws/presence/:scopeId`.
+- Drag with local optimistic state and per-frame `moveShape`.
+- Add, rename, delete (with the Unplaced tray), connect, undo/redo.
+- Controls disabled until `canWrite`.
+- Peer viewport rectangles.
+
+**Acceptance:**
+- The WS upgrade returns 401 without a token and 403 for a non-member or a non-`group:` id (covered in `api.spec.ts`).
+- Drag is smooth locally and live for peers.
+- Rename updates the topic record.
+- Deleting a node moves its topic to Unplaced. Place again works. Delete-for-good removes the record.
+- Undo only reverts my own edits.
+
+**Two-browser checklist:**
+- [ ] A drags a node. B sees it move during the drag, not only at the end.
+- [ ] B renames a node. A sees the new title.
+- [ ] A adds a node and connects it to an existing one. B sees both.
+- [ ] B deletes a node. It shows up in Unplaced for both. A places it back.
+- [ ] A presses undo. Only A's last change reverts.
+- [ ] A pans. B sees A's viewport rectangle move (cut item 1 if short on time).
+- [ ] C (non-member) loads `/g/<id>`. The canvas fails to connect (403 in the Network tab) and C sees no shapes.
+
+## M4: Confidence ratings, node colors, weakest-topics sidebar (timebox: 21:30 to 22:00)
+**Build:**
+- Schema `confidence`.
+- Red/yellow/green control on nodes and in the sidebar.
+- Derived color and the Weakest topics list with an unrated count.
+
+**Acceptance:**
+- One row per member per topic. Changing a rating updates that row.
+- The color thresholds match ARCHITECTURE §3.
+- Unrated topics are grey and left out of the ranking.
+
+**Two-browser checklist:**
+- [ ] A rates topic X red, B rates it green. Both see yellow.
+- [ ] B changes to red. Both see red, and X rises to the top of Weakest.
+- [ ] A refreshes. A's rating is still there, and B's rating didn't overwrite A's.
+
+## M5: Sessions (timebox: 22:00 to 23:15)
+**Build:**
+- Schemas `sessions`, `questions`, `answers`.
+- Actions `createSession`, `startPreTest`, `startStudy`.
+- Lobby with `usePresenceRoom('group:<id>')`.
+- Test UI, study view (current block + countdown from `blockStartedAt`), host controls, results table.
+
+**Acceptance:**
+- Only the host sees and can use the phase controls. A non-host `put` on the session is refused.
+- `aiStatus` drives a shared progress and error state with Retry for the host.
+- Block minutes sum to `durationMin`.
+- Late joiners and refreshes show the correct phase, block, and remaining time.
+- Results show per-topic pre vs post accuracy for the group and for me.
+
+**Two-browser checklist:**
+- [ ] A starts a session (assessment, 30 min). B sees the lobby and both appear as present.
+- [ ] A starts the pre-test. Both get questions. Each answers.
+- [ ] A starts study. Both see the same outline. The weakest topic is first and longest.
+- [ ] A advances a block. B's view follows. B refreshes mid-block and the remaining time is correct.
+- [ ] B (not host) has no phase controls.
+- [ ] Post-test, then results. Pre and post numbers are plausible for both, and "me" differs per browser.
+
+## M6: Polish, empty/error states, README writeup (timebox: 23:15 to 23:50)
+- Empty states: no groups, no topics, no assessments, nothing rated, no sessions.
+- Every AI path has an error state. There are no dead spinners.
+- README filled in: features used, cuts, main tradeoff, agent vs. human verification, known gaps.
+- Final deploy (with your approval) and a last full two-browser run of the core path F1 to F5.
+- **Hard stop at 23:50:** whatever is deployed and verified is the submission.
