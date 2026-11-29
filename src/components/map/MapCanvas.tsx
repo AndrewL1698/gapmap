@@ -2,7 +2,8 @@
  * Read-only render of the group's map (M2). Nodes are positioned from canvas
  * shapes; their text comes from `topics` records (DECISIONS D2). Editing
  * (drag, rename, delete, connect) arrives in M3; confidence colours in M4,
- * so every node is the "unrated" grey for now.
+ * so every node uses the neutral "unrated" style for now. M4 will colour the
+ * whole node (border and a light fill), not a side stripe.
  */
 
 import { NODE_HEIGHT, NODE_WIDTH, type MapEdge, type TopicNode } from '@/lib/map-shapes'
@@ -97,7 +98,7 @@ export function MapCanvas({ nodes, edges, topics, unplacedCount, connected }: Ma
                 data-testid="topic-node"
                 data-topic-id={n.topicId}
                 title={topic.summary || topic.title}
-                className="absolute flex flex-col justify-center overflow-hidden rounded-lg border border-border border-l-4 border-l-muted-foreground/40 bg-card px-3 py-2 shadow-sm"
+                className="absolute flex flex-col justify-center overflow-hidden rounded-lg border border-border bg-card px-3 py-2 shadow-sm"
                 style={{ left: n.x, top: n.y, width: n.width || NODE_WIDTH, height: n.height || NODE_HEIGHT }}
               >
                 <span className="line-clamp-2 text-sm font-medium leading-tight text-foreground">
