@@ -412,3 +412,15 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Not verified:** the panel in a real browser. That's the PLAN "Stretch 1" checklist, for you on live after deploy.
 
 **Deploy (23:14, with your OK):** ran `npx deepspace deploy` from the clean tree at `8af7cd9` (`m6-polish`). Live at https://gapmap-andrewl.app.space. Curl check on live: `/` serves the GapMap title, and `POST /api/actions/startStudy` without a token returns 401.
+
+## 2026-11-28 23:27 ET: README "Try it" guide and screenshots
+
+**What I did:**
+- You ran the Stretch 1 two-browser check on live, and it passed. I ticked PLAN and added it to the README's verified section.
+- README: a tagline and links at the top; a landing screenshot (`docs/screenshots/landing.png`, taken from the live URL with `npx playwright screenshot`, no sign-in); and a commented-out placeholder for `map.png` and `results.png`, which need a signed-in group, for you to capture.
+- New "Try it in 10 minutes" section: a two-browser walkthrough of F1 to F5 plus stretch 1, with how to copy and paste `tests/fixtures/syllabus.txt` and what to expect from it.
+
+**Commands run:** `npx playwright screenshot` against the live landing page. Docs only, no code change, no deploy needed. Owner-billed AI calls: 0.
+
+**What you should verify by hand:**
+- [ ] Save `docs/screenshots/map.png` and `docs/screenshots/results.png`, then remove the comment markers in the README.

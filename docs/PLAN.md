@@ -134,9 +134,10 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - Nothing is written until I click. The list empties once the writes land.
 
 **Two-browser checklist (live):**
-- [ ] A and B rate topic X green. Run a session to Results, and both answer X's post-test questions wrong.
-- [ ] A clicks "Update N ratings" and sees "X: Green → Red". X turns yellow (avg 1.0) for both.
-- [ ] B's ratings are unchanged until B clicks. Then X turns red and moves to the top of Weakest topics.
+- [x] A and B rate topic X green. Run a session to Results, and both answer X's post-test questions wrong.
+- [x] A clicks "Update N ratings" and sees "X: Green → Red". X turns yellow (avg 1.0) for both.
+- [x] B's ratings are unchanged until B clicks. Then X turns red and moves to the top of Weakest topics.
+- Checked on live 2026-11-28 ~23:20 by you (all pass).
 
 ## M6: Polish, empty/error states, README writeup (timebox: 23:15 to 23:50)
 Start only after M5 is merged, because the polish touches files M5 also changes. Built 22:58–23:05 on `m6-polish` (from `origin/main` after PR #2) by three parallel subagents with separate file ownership.

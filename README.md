@@ -1,5 +1,19 @@
 # GapMap
 
+**See where your study group is lost.** Paste a syllabus, get a shared live concept map, rate your confidence, and run a study session aimed at the gaps.
+
+**Live:** https://gapmap-andrewl.app.space · [Try it in 10 minutes](#try-it-in-10-minutes) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md)
+
+![GapMap landing page](docs/screenshots/landing.png)
+
+<!-- SCREENSHOTS: save these two files, then delete the comment markers around the block below.
+     docs/screenshots/map.png      → a group page with the colored map and the Weakest topics sidebar
+     docs/screenshots/results.png  → a session's Results screen with the "Update my confidence" panel
+| The shared map, colored by group confidence | Results, with "Update my confidence from my post-test" |
+|---|---|
+| ![Map](docs/screenshots/map.png) | ![Results](docs/screenshots/results.png) |
+-->
+
 ## What it is
 A study group pastes in its course syllabus. GapMap turns it into a **shared, live concept map** of the course topics plus a list of upcoming assessments. Every member rates their confidence on each topic, and the map colors itself by the group's average, so the group can *see* its gaps. A host then runs a **live study session** aimed at those gaps: a short pre-test, an AI outline weighted toward what people actually got wrong, host-paced study blocks, a post-test, and a before/after results view.
 
@@ -7,6 +21,45 @@ AI only bootstraps the map and the session content. The shared, human-edited map
 
 ## Live URL
 https://gapmap-andrewl.app.space
+
+## Try it in 10 minutes
+GapMap is a group app, so you need **two signed-in browsers**:
+- **A:** a normal window.
+- **B:** an incognito window or a second browser profile, signed in with a different Google or GitHub account.
+
+AI calls are billed to the app owner, so you don't need any credits.
+
+**1. Make a group (A, then B)**
+- A: open the live URL, click **Get started**, then **Go to your groups**. Sign in when asked, and create a group (for example "Calc II").
+- A: copy the **invite link** from the group page.
+- B: open the invite link and sign in. B lands in the group, and both member lists show A and B.
+
+**2. Generate the map from the sample syllabus (A)**
+
+[`tests/fixtures/syllabus.txt`](tests/fixtures/syllabus.txt) is a sample MATH 1920 (Calculus II) syllabus with weekly topics and dated exams.
+- Copy it: on GitHub, open the file, click **Raw** and copy everything. From a clone, run `pbcopy < tests/fixtures/syllabus.txt` (macOS) or open it in any editor.
+- On the group page, paste it into the syllabus box and click **Generate**. It takes about 10 seconds.
+- Expect about 8 to 15 topics laid out by week, with prerequisite arrows, plus about 5 dated assessments (Quiz 1, Prelim 1, Quiz 2, Prelim 2, Final exam). The AI isn't deterministic, so titles vary a little between runs.
+- B sees the topics appear without refreshing.
+- Generate only works on a group with **no topics yet**. To try again, create a new group.
+- Any syllabus works if it's plain text between 200 and 50,000 characters.
+
+**3. Edit and rate together (both)**
+- Drag a node in A: B sees it move during the drag. Rename one in B: A sees the new name.
+- Rate a few topics with the red/yellow/green dots. A topic rated red by A and green by B turns **yellow**, and the **Weakest topics** sidebar ranks it.
+
+**4. Run a study session (A hosts, B joins)**
+- A: in **Study sessions**, pick an assessment (Quiz 1 is the shortest), choose 30 min and click **Start a session**. B: click **Open** on that session. Both appear in the lobby.
+- A: **Start pre-test**. Both answer. Answers lock when you click.
+- A: **Start study**. Both see the same outline, weakest topic first. A clicks **Next block** (no need to wait for the timer), then **Start post-test**.
+- Both answer the post-test, then A clicks **Show results**.
+
+**5. Let the results update the map (both)**
+- Under the Results table, each member sees **Update my confidence from my post-test**, for example "Integration by Parts: Green → Red, 0/2 correct".
+- Click **Update N ratings**: under 50% correct becomes red, under 80% yellow, otherwise green. Only your own ratings change.
+- Go back to the group page: the map colors now reflect what the group actually got wrong.
+
+Tip: to watch a topic go from green to red, rate all of the assessment's topics green before the session, then answer one topic's post-test questions wrong in both browsers.
 
 ## How to use it
 1. **Sign in** with the built-in auth (Google or GitHub). `@deepspace.test` accounts were used for testing.
@@ -72,7 +125,8 @@ Claude Code did the build; the running log is [`docs/AGENT_LOG.md`](docs/AGENT_L
 - **M3:** my viewport check found that peers couldn't see each other's view. The agent reproduced it, made the viewport a tinted labelled area with "looking above/below" chips, and at my request made it fade after 3 s idle. I confirmed viewports work. **The M3 checklist boxes in PLAN are still unticked.**
 - **M4 (local):** ran the confidence checklist: red + green shows yellow for both, a change re-ranks Weakest, ratings persist across a refresh without overwriting each other.
 - **M5 (live, 2026-11-28 ~22:55):** ran the session checklist end to end; all passed. Finding: an answer can't be changed after clicking. I kept that by design (D33) and the test now says "Answers lock when you click, so choose carefully."
-- **Directed changes:** AI models by catalog tier (D30), M5 built by parallel subagents, the M6 identity pass (name, landing copy, signature colors), approving each deploy.
+- **Stretch 1 (live, 2026-11-28 ~23:20):** ran the two-browser check: both rated a topic green, both answered its post-test questions wrong, A's update turned it yellow without changing B's rating, and B's update turned it red at the top of Weakest topics. Passed.
+- **Directed changes:** AI models by catalog tier (D30), M5 built by parallel subagents, the M6 identity pass (name, landing copy, signature colors), stretch 1 and its 50%/80% thresholds, approving each deploy.
 
 ## Known gaps and what I'd do next
 | Gap | Fix |
