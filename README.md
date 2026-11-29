@@ -84,7 +84,7 @@ Tip: to watch a topic go from green to red, rate all of the assessment's topics 
 
 Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-## Features deliberately left out and why
+## Features that were deliberately left out and why
 | Feature | Why left out |
 |---|---|
 | Payments | Nothing to charge for; AI is owner-billed (D5). |
