@@ -367,3 +367,30 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Finding:** a test answer can't be changed after clicking. That's by design (D33). I added a line above the questions: "Answers lock when you click, so choose carefully." UI copy only; it ships with the next deploy.
 
 **Commands run:** `npx tsc --noEmit`, `eslint`, `npx vitest run`, `npm run build`. Owner-billed AI calls: 0 by me (your live session used about 3).
+
+## 2026-11-28 23:05 ET: M6, polish (parallel subagents)
+
+**What I did:**
+- At your request, planned M6 and ran it on branch `m6-polish`, cut from `origin/main` after PR #2. Three subagents worked at once, each on its own files, and none of them ran git. I reviewed each diff and made one commit per agent.
+  - **Identity (`3dbf266`):**
+    - `APP_NAME = 'GapMap'`.
+    - SEO title `GapMap | Study-group concept maps` (confirmed in the prerendered HTML).
+    - A new landing headline ("See where your study group is lost.") and three step cards with red/yellow/green dots.
+    - The `/home` welcome links to `/groups`.
+    - The nav has a red/yellow/green mark from `SWATCH`.
+    - App id, worker and URL unchanged.
+  - **Empty/error audit (`c0b0109`):** fixed seven gaps:
+    - TestPhase no longer shows "Loading questions…" forever when the query errors or a phase has zero questions.
+    - Error lines on the members list, the Weakest topics panel and StartSessionForm.
+    - A non-host sees "Waiting for the host to retry." on a failed AI step.
+    - A stale map lock frees the panel without a reload (D34).
+
+    Left: D32.
+  - **README:** every section filled in from the docs. "What I verified/changed" is a draft taken from the logs, for you to confirm.
+- Docs: ticked PLAN M6 and added D34.
+
+**Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (110/110), `npm run build`: all pass. `npx deepspace test run` could not start because your dev server on :5173 holds vite's command lock, even with `--port=5180`. Owner-billed AI calls: 0.
+
+**What you should verify by hand:**
+- [ ] Confirm the README's "What I verified/changed" draft.
+- [ ] After deploy: F1 to F5 in two browsers on live. Check that the landing page, nav and tab title say GapMap.
