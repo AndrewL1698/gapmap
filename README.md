@@ -20,7 +20,7 @@ https://gapmap-andrewl.app.space
    - **Pre-test:** 5 to 8 multiple-choice questions, answered individually.
    - **Study:** an AI outline of blocks, weakest topic first and longest. The host advances blocks, everyone follows, and a countdown survives refreshes and late joins.
    - **Post-test:** same topics, different questions.
-   - **Results:** per-topic pre vs post accuracy for the group and for me.
+   - **Results:** per-topic pre vs post accuracy for the group and for me. Each member can then click **Update my ratings** to set their own confidence from their post-test (under 50% red, under 80% yellow, otherwise green; D35), so the map shows what the group actually got wrong.
 
 ## DeepSpace features used and why
 | Feature | Where | Why |
@@ -46,7 +46,7 @@ Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 Source: [DECISIONS, Excluded features](docs/DECISIONS.md#excluded-features).
 
-Every must-ship flow (F1 to F5) shipped, and nothing on the SPEC cut list was cut: peer viewports, drag-to-connect, the "for me" results column, the live countdown and the post-test are all in. None of the stretch items were built.
+Every must-ship flow (F1 to F5) shipped, and nothing on the SPEC cut list was cut: peer viewports, drag-to-connect, the "for me" results column, the live countdown and the post-test are all in. Stretch item 1 shipped (update my ratings from my post-test, D35). The other stretch items were not built.
 
 ## Main tradeoff
 **Topics live in records; the canvas holds layout only** ([D1](docs/DECISIONS.md#d1-canvas-usecanvas-over-yjs-for-the-map), [D2](docs/DECISIONS.md#d2-topics-live-in-records-the-canvas-holds-layout-only), [D3](docs/DECISIONS.md#d3-confidence-in-its-own-collection-not-shape-props)).
@@ -89,10 +89,9 @@ Claude Code did the build; the running log is [`docs/AGENT_LOG.md`](docs/AGENT_L
 | After sign-in you land on `/home`, one hop away from `/groups`. | Send signed-in users straight to `/groups`. |
 
 **Next (SPEC stretch list, in order):**
-1. One click: update my confidence ratings from my post-test results.
-2. Load the syllabus from a `.txt`/`.md` file (read in the browser, fed to Generate).
-3. "Explain this topic" grounded in group materials in the app's managed knowledge base (folder per group).
-4. Comments on nodes.
+1. Load the syllabus from a `.txt`/`.md` file (read in the browser, fed to Generate).
+2. "Explain this topic" grounded in group materials in the app's managed knowledge base (folder per group).
+3. Comments on nodes.
 
 ## Running locally
 ```sh

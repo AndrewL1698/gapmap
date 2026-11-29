@@ -396,3 +396,17 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **What you should verify by hand:**
 - [ ] Confirm the README's "What I verified/changed" draft.
 - [ ] After deploy: F1 to F5 in two browsers on live. Check that the landing page, nav and tab title say GapMap.
+
+## 2026-11-28 23:15 ET: Stretch 1, update my ratings from my post-test
+
+**What I did:**
+- At your request (thresholds agreed: under 50% red, under 80% yellow, otherwise green), built SPEC stretch 1 on `m6-polish` myself, without subagents (about 4 files).
+- `levelFromAccuracy` and `ratingUpdatesFromTest` in `src/lib/confidence.ts`, with 4 new unit tests.
+- `setLevel` on `useGroupConfidence` (create or update, never clear).
+- `UpdateRatingsPanel` on Results: previews each change ("Green → Red, 0/2 correct"), then "Update N ratings".
+- Only the member's own rows change (D35). No schema, action or RBAC change, and no AI calls.
+- Docs: D35, ARCHITECTURE §3 note, PLAN "Stretch 1" with a two-browser checklist, README (How to use, Left out, Next).
+
+**Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (114/114), `npm run build`, `npx deepspace test run` (smoke + api 16/16): all pass. No collab e2e for this feature (it would cost about 3 AI calls). Owner-billed AI calls: 0.
+
+**Not verified:** the panel in a real browser. That's the PLAN "Stretch 1" checklist, for you on live after deploy.

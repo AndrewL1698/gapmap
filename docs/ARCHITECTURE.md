@@ -95,6 +95,7 @@ No `userBound` on `userId`: only server actions write here, and they set it expl
 Shipped in M4 (`src/lib/confidence.ts`, `src/lib/use-group-confidence.ts`):
 - Clicking my current level again removes my row, which clears my rating (D28).
 - Readers skip rows whose topic is gone (D29) and any `level` other than 0/1/2, because the schema can't range-check a number.
+- Stretch 1 (D35): on Results, `UpdateRatingsPanel` sets **my** rows from **my** post-test accuracy (`levelFromAccuracy`, `ratingUpdatesFromTest` in `src/lib/confidence.ts`) through the hook's `setLevel`, which creates or updates but never clears.
 
 ### `sessions`
 | column | storage | interpretation | flags |
