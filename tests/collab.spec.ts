@@ -523,3 +523,157 @@ test('confidence: ratings combine per member, live, and persist', async ({ users
     await expect(page.getByTestId('weakest-row')).toHaveCount(1)
   }
 })
+
+// ── M5: live study sessions ─────────────────────────────────────────────────
+
+test('session: lobby, pre-test, paced study, post-test, results for host and member', async ({ users }) => {
+  // Three real, owner-billed AI calls: the map, the questions, the outline.
+  test.setTimeout(480_000)
+  type Page = import('@playwright/test').Page
+  const [alice, bob] = await users(['Alice', 'Bob'])
+  const runId = Date.now().toString(36)
+  const g = await createGroupVia(alice.page, `Session ${runId}`)
+  await bob.page.goto(g.invitePath)
+  await expect(bob.page).toHaveURL(new RegExp(`/g/${g.groupId}$`), { timeout: 15_000 })
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('start-session-empty')).toBeVisible({ timeout: 15_000 })
+  }
+
+  await alice.page.getByTestId('syllabus-input').fill(syllabusText)
+  await expect(alice.page.getByTestId('generate-button')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('generate-button').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect.poll(() => page.getByTestId('topic-node').count(), { timeout: 90_000 }).toBeGreaterThanOrEqual(8)
+    await expect(page.getByTestId('sessions-empty')).toHaveText('No sessions yet.', { timeout: 15_000 })
+  }
+
+  // 1. Alice starts a 30-minute session and lands in its lobby.
+  await expect(alice.page.getByTestId('start-session-button')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('duration-30').click()
+  await expect(alice.page.getByTestId('duration-30')).toHaveAttribute('aria-checked', 'true')
+  await alice.page.getByTestId('start-session-button').click()
+  await expect(alice.page).toHaveURL(/\/s\/[A-Za-z0-9_-]+$/, { timeout: 15_000 })
+  const sessionId = new URL(alice.page.url()).pathname.split('/').pop()!
+
+  // Bob finds it on the group page (live) and opens it. Both are present.
+  const row = bob.page.locator(`[data-testid="session-row"][data-session-id="${sessionId}"]`)
+  await expect(row).toHaveAttribute('data-phase', 'lobby', { timeout: 15_000 })
+  await row.getByTestId('open-session').click()
+  await expect(bob.page).toHaveURL(new RegExp(`/s/${sessionId}$`), { timeout: 15_000 })
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('session-lobby')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('session-phase')).toHaveText('Lobby')
+    await expect(page.getByTestId('present-member')).toHaveCount(2, { timeout: 15_000 })
+  }
+  await expect(bob.page.getByTestId('waiting-for-host')).toBeVisible()
+  await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+
+  // 2. Alice starts the pre-test. Both get the same questions and answer them.
+  await expect(alice.page.getByTestId('start-pretest')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('start-pretest').click()
+  await expect(alice.page.getByTestId('ai-status')).toHaveAttribute('data-state', 'generating')
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.locator('[data-testid="test-phase"][data-phase="pre"]')).toBeVisible({ timeout: 150_000 })
+    await expect.poll(() => page.getByTestId('test-question').count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(5)
+  }
+  await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+
+  async function answerAll(page: Page, choice: number) {
+    const questions = page.getByTestId('test-question')
+    const n = await questions.count()
+    for (let i = 0; i < n; i++) {
+      const option = questions.nth(i).getByTestId('answer-option').nth(choice)
+      await expect(option).toBeEnabled({ timeout: 15_000 })
+      await option.click()
+      await expect(questions.nth(i)).toHaveAttribute('data-answered', 'true', { timeout: 10_000 })
+      await expect(option).toHaveAttribute('aria-pressed', 'true')
+    }
+    await expect(page.getByTestId('my-progress')).toHaveAttribute('data-answered', String(n))
+    return n
+  }
+  const preCount = await answerAll(alice.page, 0)
+  expect(await answerAll(bob.page, 1)).toBe(preCount)
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('group-progress')).toHaveAttribute('data-finished', '2', { timeout: 10_000 })
+  }
+
+  // 3. Alice starts study. Both see the same outline; its minutes sum to 30.
+  await expect(alice.page.getByTestId('start-study')).toBeEnabled()
+  await alice.page.getByTestId('start-study').click()
+  const minutes = (page: Page) =>
+    page.getByTestId('outline-block').evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-minutes'))))
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('study-outline')).toBeVisible({ timeout: 150_000 })
+    await expect(page.getByTestId('session-phase')).toHaveText('Study')
+  }
+  const aliceMinutes = await minutes(alice.page)
+  expect(aliceMinutes.length).toBeGreaterThanOrEqual(1)
+  expect(aliceMinutes.reduce((a, b) => a + b, 0)).toBe(30)
+  expect(await minutes(bob.page)).toEqual(aliceMinutes)
+  const blocks = aliceMinutes.length
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('block-position')).toHaveText(`Block 1 of ${blocks}`)
+    await expect(page.getByTestId('outline-block').first()).toHaveAttribute('data-current', 'true')
+    await expect(page.getByTestId('countdown')).toHaveText(/^\d+:\d{2}$/)
+  }
+  await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+
+  // 4. Alice advances a block; Bob's view follows. Bob reloads mid-block and
+  // still sees that block with a running countdown inside its length.
+  let at = 0
+  if (blocks > 1) {
+    await expect(alice.page.getByTestId('next-block')).toBeEnabled({ timeout: 15_000 })
+    await alice.page.getByTestId('next-block').click()
+    at = 1
+    for (const page of [alice.page, bob.page]) {
+      await expect(page.getByTestId('block-position')).toHaveText(`Block 2 of ${blocks}`, { timeout: 10_000 })
+      await expect(page.getByTestId('outline-block').nth(1)).toHaveAttribute('data-current', 'true')
+    }
+  }
+  await bob.page.reload()
+  await expect(bob.page.getByTestId('block-position')).toHaveText(`Block ${at + 1} of ${blocks}`, { timeout: 15_000 })
+  await expect(bob.page.getByTestId('countdown')).toHaveText(/^\d+:\d{2}$/)
+  const remaining = Number(await bob.page.getByTestId('countdown').getAttribute('data-remaining-ms'))
+  expect(remaining).toBeGreaterThan(0)
+  expect(remaining).toBeLessThanOrEqual(aliceMinutes[at] * 60_000)
+  await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+
+  // 5. Post-test: different questions, same flow.
+  await expect(alice.page.getByTestId('start-posttest')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('start-posttest').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.locator('[data-testid="test-phase"][data-phase="post"]')).toBeVisible({ timeout: 15_000 })
+    await expect.poll(() => page.getByTestId('test-question').count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(5)
+  }
+  const postCount = await answerAll(alice.page, 1)
+  expect(await answerAll(bob.page, 0)).toBe(postCount)
+  await expect(alice.page.getByTestId('group-progress')).toHaveAttribute('data-finished', '2', { timeout: 10_000 })
+  await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+
+  // 6. Results for both: every cell is "x% (c/a)" or "—", and the group
+  // answered exactly twice as many as each member (both answered everything).
+  await alice.page.getByTestId('show-results').click()
+  const cell = /^(\d+% \(\d+\/\d+\)|—)$/
+  const answered = (text: string | null) => Number(/\/(\d+)\)/.exec(text ?? '')?.[1] ?? 0)
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('results-table')).toBeVisible({ timeout: 15_000 })
+    const rows = page.getByTestId('results-row')
+    expect(await rows.count()).toBeGreaterThanOrEqual(1)
+    let groupPre = 0
+    let mePre = 0
+    for (let i = 0; i < (await rows.count()); i++) {
+      for (const id of ['group-pre', 'group-post', 'me-pre', 'me-post']) {
+        await expect(rows.nth(i).getByTestId(id)).toHaveText(cell)
+      }
+      groupPre += answered(await rows.nth(i).getByTestId('group-pre').textContent())
+      mePre += answered(await rows.nth(i).getByTestId('me-pre').textContent())
+    }
+    expect(mePre).toBe(preCount)
+    expect(groupPre).toBe(2 * preCount)
+  }
+  await alice.page.screenshot({ path: process.env.GAPMAP_SHOT ?? 'test-results/m5-results.png', fullPage: true })
+
+  // The group page lists the finished session.
+  await bob.page.goto(`/g/${g.groupId}`)
+  await expect(row).toHaveAttribute('data-phase', 'results', { timeout: 15_000 })
+})
