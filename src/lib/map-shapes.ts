@@ -194,18 +194,24 @@ export function clampToCanvas(x: number, y: number): { x: number; y: number } {
 }
 
 /**
- * Where to drop a new or re-placed node: centred in the visible area, nudged
- * down-right past any node already sitting on that spot.
+ * Where to drop a new or re-placed node: centred in the visible area, then
+ * stepped down-right until it overlaps no existing node (with a small gap).
  */
 export function placementSpot(
   view: { x: number; y: number; width: number; height: number },
   nodes: TopicNode[],
 ): { x: number; y: number } {
-  let x = view.x + view.width / 2 - NODE_WIDTH / 2
-  let y = view.y + view.height / 2 - NODE_HEIGHT / 2
-  for (let i = 0; i < 20 && nodes.some((n) => Math.abs(n.x - x) < 24 && Math.abs(n.y - y) < 24); i++) {
-    x += 24
-    y += 24
+  const GAP = 12
+  const STEP = 24
+  const overlaps = (x: number, y: number) =>
+    nodes.some(
+      (n) =>
+        x < n.x + n.width + GAP && n.x < x + NODE_WIDTH + GAP && y < n.y + n.height + GAP && n.y < y + NODE_HEIGHT + GAP,
+    )
+  const start = clampToCanvas(view.x + view.width / 2 - NODE_WIDTH / 2, view.y + view.height / 2 - NODE_HEIGHT / 2)
+  for (let i = 0; i < 60; i++) {
+    const spot = { x: start.x + i * STEP, y: start.y + i * STEP }
+    if (!overlaps(spot.x, spot.y)) return spot
   }
-  return clampToCanvas(x, y)
+  return start
 }

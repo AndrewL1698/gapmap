@@ -1,6 +1,6 @@
 /**
  * The group's map area: the paste panel while there are no topics, the
- * canvas afterwards. Owns the one `useCanvas('group:<id>')` connection, the
+ * live editor (`MapEditor`) afterwards. Owns the one `useCanvas('group:<id>')` connection, the
  * `generateMap` call, and placing the new nodes (ARCHITECTURE §4: the
  * generating client lays out the map, since there's no server-side canvas
  * write).
@@ -14,11 +14,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useCanvas, useQuery } from 'deepspace'
 import { callAction } from '@/lib/actions'
 import { isMapLockFresh } from '@/lib/map-limits'
-import { planPlacement, renderableMap } from '@/lib/map-shapes'
+import { planPlacement } from '@/lib/map-shapes'
 import type { GenerateMapData } from '../../actions/map'
 import type { Group } from '../../schemas/groups-schema'
 import type { Topic } from '../../schemas/topics-schema'
-import { MapCanvas } from './MapCanvas'
+import { MapEditor } from './MapEditor'
 import { SyllabusPanel, type GenerationState } from './SyllabusPanel'
 
 export function GroupMap({ group }: { group: Group }) {
@@ -50,7 +50,6 @@ export function GroupMap({ group }: { group: Group }) {
   }
 
   const topics = useMemo(() => new Map(topicRecords.map((r) => [r.recordId, r.data])), [topicRecords])
-  const map = useMemo(() => renderableMap(shapes, new Set(topics.keys())), [shapes, topics])
 
   if (status === 'loading') {
     return <p className="py-12 text-center text-sm text-muted-foreground">Loading map…</p>
@@ -74,13 +73,5 @@ export function GroupMap({ group }: { group: Group }) {
     )
   }
 
-  return (
-    <MapCanvas
-      nodes={map.nodes}
-      edges={map.edges}
-      topics={topics}
-      unplacedCount={topics.size - map.nodes.length}
-      connected={canvas.connected}
-    />
-  )
+  return <MapEditor groupId={groupId} canvas={canvas} topics={topics} />
 }

@@ -68,3 +68,16 @@ export function resolvePositions(
     return n
   })
 }
+
+/**
+ * Whether `next` is a full `CANVAS_SHAPES` resync of `prev` (sent on connect
+ * and after any undo/redo of a move). The hook replaces every shape object
+ * on a resync, but keeps the untouched objects on an add, a delete or a
+ * peer's move. After a resync, `shapes` holds the server's truth, including
+ * my own committed moves, so my overrides can go.
+ */
+export function isFullResync(prev: readonly object[], next: readonly object[]): boolean {
+  if (prev.length === 0 || next.length === 0) return false
+  const old = new Set(prev)
+  return next.every((s) => !old.has(s))
+}

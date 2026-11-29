@@ -1,122 +1,304 @@
 /**
- * Read-only render of the group's map (M2). Nodes are positioned from canvas
- * shapes; their text comes from `topics` records (DECISIONS D2). Editing
- * (drag, rename, delete, connect) arrives in M3; confidence colours in M4,
- * so every node uses the neutral "unrated" style for now. M4 will colour the
- * whole node (border and a light fill), not a side stripe.
+ * The map surface: nodes, edges and peers' viewports, plus the drag gesture.
+ * Positions arrive already resolved (my committed moves and peers' live
+ * drags, see `lib/map-drag.ts`); this component only adds the position of a
+ * drag in progress under my own pointer. Every edit goes up as a callback to
+ * `MapEditor`, which owns the canvas, presence and record writes.
+ *
+ * Text comes from `topics` records (DECISIONS D2). Confidence colours arrive
+ * in M4 and will colour the whole node (border and a light fill), not a side
+ * stripe.
  */
 
-import { NODE_HEIGHT, NODE_WIDTH, type MapEdge, type TopicNode } from '@/lib/map-shapes'
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { cn } from '@/lib/utils'
+import { clampToCanvas, NODE_HEIGHT, NODE_WIDTH, type MapEdge, type TopicNode } from '@/lib/map-shapes'
+import type { Point } from '@/lib/map-drag'
 import type { Topic } from '../../schemas/topics-schema'
+
+export type Selection =
+  | { kind: 'node'; nodeId: string; topicId: string }
+  | { kind: 'edge'; edgeId: string }
+  | null
+
+export interface PeerViewport {
+  userId: string
+  x: number
+  y: number
+  width: number
+  height: number
+  color: string
+  label: string
+}
 
 interface MapCanvasProps {
   nodes: TopicNode[]
   edges: MapEdge[]
   topics: ReadonlyMap<string, Topic>
-  /** Topics with no node on the map. */
-  unplacedCount: number
-  connected: boolean
+  canWrite: boolean
+  selection: Selection
+  editingTopicId: string | null
+  /** Source topic while choosing a connect target. */
+  connectingFrom: string | null
+  /** Nodes a peer is dragging right now. */
+  peerDragIds: ReadonlySet<string>
+  peerViewports: PeerViewport[]
+  scrollRef: RefObject<HTMLDivElement | null>
+  onScroll: () => void
+  onSelect: (selection: Selection) => void
+  onNodeClick: (node: TopicNode) => void
+  onStartRename: (topicId: string) => void
+  /** `null` title = cancelled. */
+  onRename: (topicId: string, title: string | null) => void
+  onDrag: (shapeId: string, at: Point) => void
+  onDragEnd: (shapeId: string, at: Point) => void
+  onDragCancel: (shapeId: string) => void
 }
 
 const PADDING = 40
+/** Pointer travel before a press on a node counts as a drag rather than a click. */
+const DRAG_THRESHOLD_PX = 3
 
-export function MapCanvas({ nodes, edges, topics, unplacedCount, connected }: MapCanvasProps) {
-  const width = Math.max(600, ...nodes.map((n) => n.x + n.width + PADDING))
-  const height = Math.max(400, ...nodes.map((n) => n.y + n.height + PADDING))
-  const byTopic = new Map(nodes.map((n) => [n.topicId, n]))
+interface Gesture {
+  nodeId: string
+  pointerId: number
+  startX: number
+  startY: number
+  originX: number
+  originY: number
+  moved: boolean
+  at: Point
+}
+
+export function MapCanvas(props: MapCanvasProps) {
+  const { nodes, edges, topics, canWrite, selection, editingTopicId, connectingFrom, peerDragIds, peerViewports } = props
+  const gesture = useRef<Gesture | null>(null)
+  const frame = useRef<number | null>(null)
+  const [localDrag, setLocalDrag] = useState<({ nodeId: string } & Point) | null>(null)
+
+  useEffect(() => () => {
+    if (frame.current != null) cancelAnimationFrame(frame.current)
+  }, [])
+
+  const placed = nodes.map((n) => (localDrag?.nodeId === n.id ? { ...n, x: localDrag.x, y: localDrag.y } : n))
+  const byTopic = new Map(placed.map((n) => [n.topicId, n]))
+  const width = Math.max(600, ...placed.map((n) => n.x + n.width + PADDING))
+  const height = Math.max(400, ...placed.map((n) => n.y + n.height + PADDING))
+
+  function onPointerDown(e: PointerEvent<HTMLDivElement>, node: TopicNode) {
+    if (e.button !== 0 || editingTopicId === node.topicId) return
+    e.stopPropagation()
+    gesture.current = {
+      nodeId: node.id,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: node.x,
+      originY: node.y,
+      moved: false,
+      at: { x: node.x, y: node.y },
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const g = gesture.current
+    if (!g || g.pointerId !== e.pointerId || !canWrite || connectingFrom) return
+    const dx = e.clientX - g.startX
+    const dy = e.clientY - g.startY
+    if (!g.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return
+    g.moved = true
+    g.at = clampToCanvas(g.originX + dx, g.originY + dy)
+    // One render and one presence update per animation frame, however many
+    // pointer events arrive in between.
+    if (frame.current == null) {
+      frame.current = requestAnimationFrame(() => {
+        frame.current = null
+        const cur = gesture.current
+        if (!cur?.moved) return
+        setLocalDrag({ nodeId: cur.nodeId, ...cur.at })
+        props.onDrag(cur.nodeId, cur.at)
+      })
+    }
+  }
+
+  function finish(e: PointerEvent<HTMLDivElement>, node: TopicNode, cancelled: boolean) {
+    const g = gesture.current
+    if (!g || g.pointerId !== e.pointerId) return
+    gesture.current = null
+    if (frame.current != null) {
+      cancelAnimationFrame(frame.current)
+      frame.current = null
+    }
+    if (g.moved) {
+      // The parent records my committed position in the same batch, so the
+      // node doesn't flash back to its stored spot.
+      if (cancelled) props.onDragCancel(g.nodeId)
+      else props.onDragEnd(g.nodeId, g.at)
+      setLocalDrag(null)
+    } else if (!cancelled) {
+      props.onNodeClick(node)
+    }
+  }
 
   return (
-    <section aria-label="Concept map" className="flex flex-col gap-2">
-      <div className="flex items-center justify-between text-xs text-muted-foreground">
-        <span>
-          {nodes.length} topics on the map
-          {unplacedCount > 0 && (
-            <span data-testid="unplaced-note">
-              {' '}
-              · {unplacedCount} not placed yet
-            </span>
-          )}
-        </span>
-        {!connected && <span>Reconnecting to the map…</span>}
-        <span className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <svg width="24" height="8" aria-hidden>
-              <line x1="0" y1="4" x2="18" y2="4" className="stroke-muted-foreground" strokeWidth="1.5" />
-              <path d="M18 0 L24 4 L18 8 Z" className="fill-muted-foreground" />
-            </svg>
-            prerequisite
-          </span>
-          <span className="flex items-center gap-1">
-            <svg width="24" height="8" aria-hidden>
-              <line x1="0" y1="4" x2="24" y2="4" className="stroke-muted-foreground" strokeWidth="1.5" strokeDasharray="4 3" />
-            </svg>
-            related
-          </span>
-        </span>
-      </div>
-
+    <div
+      ref={props.scrollRef}
+      onScroll={props.onScroll}
+      data-testid="map-canvas"
+      className="relative h-[70vh] overflow-auto rounded-lg border border-border bg-muted/30"
+    >
       <div
-        data-testid="map-canvas"
-        className="relative h-[70vh] overflow-auto rounded-lg border border-border bg-muted/30"
+        className={cn('relative', connectingFrom && 'cursor-crosshair')}
+        style={{ width, height }}
+        onPointerDown={(e) => {
+          if (e.target === e.currentTarget) props.onSelect(null)
+        }}
       >
-        <div className="relative" style={{ width, height }}>
-          <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden>
-            <defs>
-              <marker id="gapmap-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-                <path d="M0 0 L10 5 L0 10 Z" className="fill-muted-foreground" />
-              </marker>
-            </defs>
-            {edges.map((e) => {
-              const from = byTopic.get(e.fromTopicId)
-              const to = byTopic.get(e.toTopicId)
-              if (!from || !to) return null
-              const [a, b] = edgeEndpoints(from, to)
-              return (
+        <svg className="pointer-events-none absolute inset-0" width={width} height={height} aria-hidden>
+          <defs>
+            <marker id="gapmap-arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 Z" className="fill-muted-foreground" />
+            </marker>
+            <marker id="gapmap-arrow-selected" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 Z" className="fill-primary" />
+            </marker>
+          </defs>
+          {edges.map((e) => {
+            const from = byTopic.get(e.fromTopicId)
+            const to = byTopic.get(e.toTopicId)
+            if (!from || !to) return null
+            const [a, b] = edgeEndpoints(from, to)
+            const selected = selection?.kind === 'edge' && selection.edgeId === e.id
+            return (
+              <g key={e.id}>
                 <line
-                  key={e.id}
                   data-testid="map-edge"
                   data-kind={e.kind}
+                  data-edge-id={e.id}
+                  data-from={e.fromTopicId}
+                  data-to={e.toTopicId}
                   x1={a.x}
                   y1={a.y}
                   x2={b.x}
                   y2={b.y}
-                  className="stroke-muted-foreground/70"
-                  strokeWidth={1.5}
+                  className={selected ? 'stroke-primary' : 'stroke-muted-foreground/70'}
+                  strokeWidth={selected ? 2.5 : 1.5}
                   strokeDasharray={e.kind === 'related' ? '5 4' : undefined}
-                  markerEnd={e.kind === 'prerequisite' ? 'url(#gapmap-arrow)' : undefined}
+                  markerEnd={
+                    e.kind === 'prerequisite' ? `url(#${selected ? 'gapmap-arrow-selected' : 'gapmap-arrow'})` : undefined
+                  }
                 />
-              )
-            })}
-          </svg>
-
-          {nodes.map((n) => {
-            const topic = topics.get(n.topicId)
-            if (!topic) return null
-            return (
-              <div
-                key={n.id}
-                data-testid="topic-node"
-                data-topic-id={n.topicId}
-                title={topic.summary || topic.title}
-                className="absolute flex flex-col justify-center overflow-hidden rounded-lg border border-border bg-card px-3 py-2 shadow-sm"
-                style={{ left: n.x, top: n.y, width: n.width || NODE_WIDTH, height: n.height || NODE_HEIGHT }}
-              >
-                <span className="line-clamp-2 text-sm font-medium leading-tight text-foreground">
-                  {topic.title}
-                </span>
-                {topic.week != null && (
-                  <span className="mt-1 text-xs text-muted-foreground">Week {topic.week}</span>
-                )}
-              </div>
+                {/* A wide invisible stroke so a 1.5 px line is easy to click. */}
+                <line
+                  data-testid="map-edge-hit"
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                  stroke="transparent"
+                  strokeWidth={12}
+                  pointerEvents={canWrite ? 'stroke' : 'none'}
+                  className="cursor-pointer"
+                  onPointerDown={(ev) => {
+                    ev.stopPropagation()
+                    props.onSelect({ kind: 'edge', edgeId: e.id })
+                  }}
+                />
+              </g>
             )
           })}
-        </div>
+        </svg>
+
+        {peerViewports.map((v) => (
+          <div
+            key={v.userId}
+            data-testid="peer-viewport"
+            data-user-id={v.userId}
+            className="pointer-events-none absolute rounded-md border-2"
+            style={{ left: v.x, top: v.y, width: v.width, height: v.height, borderColor: v.color }}
+          >
+            <span
+              className="absolute left-0 top-0 rounded-br-md px-1.5 py-0.5 text-[11px] font-medium text-white"
+              style={{ backgroundColor: v.color }}
+            >
+              {v.label}
+            </span>
+          </div>
+        ))}
+
+        {placed.map((n) => {
+          const topic = topics.get(n.topicId)
+          if (!topic) return null
+          const selected = selection?.kind === 'node' && selection.nodeId === n.id
+          const editing = editingTopicId === n.topicId
+          return (
+            <div
+              key={n.id}
+              data-testid="topic-node"
+              data-topic-id={n.topicId}
+              data-node-id={n.id}
+              data-x={n.x}
+              data-y={n.y}
+              title={topic.summary || topic.title}
+              onPointerDown={(e) => onPointerDown(e, n)}
+              onPointerMove={onPointerMove}
+              onPointerUp={(e) => finish(e, n, false)}
+              onPointerCancel={(e) => finish(e, n, true)}
+              onDoubleClick={() => canWrite && props.onStartRename(n.topicId)}
+              className={cn(
+                'absolute flex touch-none select-none flex-col justify-center overflow-hidden rounded-lg border border-border bg-card px-3 py-2 shadow-sm',
+                canWrite && !connectingFrom && 'cursor-grab active:cursor-grabbing',
+                selected && 'ring-2 ring-primary',
+                connectingFrom === n.topicId && 'ring-2 ring-primary ring-offset-2',
+                (localDrag?.nodeId === n.id || peerDragIds.has(n.id)) && 'shadow-lg',
+              )}
+              style={{ left: n.x, top: n.y, width: n.width || NODE_WIDTH, height: n.height || NODE_HEIGHT }}
+            >
+              {editing ? (
+                <RenameInput title={topic.title} onDone={(title) => props.onRename(n.topicId, title)} />
+              ) : (
+                <span data-testid="topic-title" className="line-clamp-2 text-sm font-medium leading-tight text-foreground">
+                  {topic.title}
+                </span>
+              )}
+              {topic.week != null && !editing && (
+                <span className="mt-1 text-xs text-muted-foreground">Week {topic.week}</span>
+              )}
+            </div>
+          )
+        })}
       </div>
-    </section>
+    </div>
   )
 }
 
-type Point = { x: number; y: number }
+/** Inline title editor: Enter or blur saves, Escape cancels. */
+function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const done = useRef(false)
+  const finish = (value: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(value)
+  }
+  return (
+    <input
+      data-testid="rename-input"
+      aria-label="Topic title"
+      autoFocus
+      defaultValue={title}
+      maxLength={80}
+      onFocus={(e) => e.currentTarget.select()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') finish(e.currentTarget.value)
+        if (e.key === 'Escape') finish(null)
+      }}
+      onBlur={(e) => finish(e.currentTarget.value)}
+      className="w-full rounded border border-input bg-background px-1.5 py-1 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+    />
+  )
+}
 
 /** Centre-to-centre segment, clipped to each node's border so arrowheads stay visible. */
 function edgeEndpoints(from: TopicNode, to: TopicNode): [Point, Point] {

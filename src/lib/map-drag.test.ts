@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDragState, liveOverrides, resolvePositions, type LocalOverride } from './map-drag'
+import { isDragState, isFullResync, liveOverrides, resolvePositions, type LocalOverride } from './map-drag'
 import type { TopicNode } from './map-shapes'
 
 const node = (id: string, x: number, y: number): TopicNode => ({ id, topicId: `t-${id}`, x, y, width: 200, height: 72 })
@@ -37,5 +37,16 @@ describe('isDragState', () => {
     expect(isDragState({ shapeId: 's', x: 1, y: 2 })).toBe(true)
     expect(isDragState(null)).toBe(false)
     expect(isDragState({ shapeId: 's', x: 'nope', y: 2 })).toBe(false)
+  })
+})
+
+describe('isFullResync', () => {
+  it('is true only when every shape object was replaced', () => {
+    const a = { id: 'a' }
+    const b = { id: 'b' }
+    expect(isFullResync([a, b], [{ ...a }, { ...b }])).toBe(true)
+    expect(isFullResync([a, b], [a, { ...b }])).toBe(false) // a peer's move
+    expect(isFullResync([a], [a, b])).toBe(false) // an add
+    expect(isFullResync([], [a])).toBe(false) // first load: nothing to clear
   })
 })

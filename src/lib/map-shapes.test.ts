@@ -102,8 +102,9 @@ describe('editing helpers', () => {
     const view = { x: 100, y: 100, width: 600, height: 400 }
     const first = placementSpot(view, [])
     expect(first).toEqual({ x: 300, y: 264 })
-    const second = placementSpot(view, [{ id: 'n', topicId: 'a', ...first, width: 200, height: 72 }])
-    expect(second).toEqual({ x: 324, y: 288 })
+    // A node half-covering the centre spot pushes the new one clear of it (3 diagonal steps clear its bottom edge plus the gap).
+    const second = placementSpot(view, [{ id: 'n', topicId: 'a', x: 250, y: 230, width: 200, height: 72 }])
+    expect(second).toEqual({ x: 300 + 3 * 24, y: 264 + 3 * 24 })
     expect(clampToCanvas(-5.4, 3.6)).toEqual({ x: 0, y: 4 })
   })
 })
