@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { layoutTopics, planPlacement, renderableMap, type ShapeLike } from './map-shapes'
+import {
+  canConnect,
+  clampToCanvas,
+  edgeShapesTouching,
+  layoutTopics,
+  placementSpot,
+  planPlacement,
+  renderableMap,
+  unplacedTopicIds,
+  type ShapeLike,
+} from './map-shapes'
 
 const shape = (over: Partial<ShapeLike>): ShapeLike => ({
   id: 's', type: 'topic', x: 0, y: 0, width: 200, height: 72, props: {}, createdAt: '2026-11-28T00:00:00Z', ...over,
@@ -61,5 +71,39 @@ describe('renderableMap', () => {
     expect(r.nodes.map((n) => n.id).sort()).toEqual(['n-a-old', 'n-b'])
     expect(r.duplicateNodeIds).toEqual(['n-a-new'])
     expect(r.edges.map((e) => e.id)).toEqual(['e1'])
+  })
+})
+
+describe('editing helpers', () => {
+  const edges = [
+    shape({ id: 'e1', type: 'edge', props: { fromTopicId: 'a', toTopicId: 'b', kind: 'related' } }),
+    shape({ id: 'e2', type: 'edge', props: { fromTopicId: 'b', toTopicId: 'c', kind: 'prerequisite' } }),
+  ]
+
+  it('canConnect refuses self-edges and duplicates (related in either direction)', () => {
+    expect(canConnect(edges, 'a', 'a', 'related')).toBe(false)
+    expect(canConnect(edges, 'b', 'a', 'related')).toBe(false)
+    expect(canConnect(edges, 'b', 'c', 'prerequisite')).toBe(false)
+    expect(canConnect(edges, 'c', 'b', 'prerequisite')).toBe(true)
+    expect(canConnect(edges, 'a', 'b', 'prerequisite')).toBe(true)
+  })
+
+  it('edgeShapesTouching finds edges at either end', () => {
+    expect(edgeShapesTouching(edges, 'b')).toEqual(['e1', 'e2'])
+    expect(edgeShapesTouching(edges, 'z')).toEqual([])
+  })
+
+  it('unplacedTopicIds lists topics with no drawn node', () => {
+    const nodes = [{ id: 'n', topicId: 'a', x: 0, y: 0, width: 200, height: 72 }]
+    expect(unplacedTopicIds(['a', 'b'], nodes)).toEqual(['b'])
+  })
+
+  it('placementSpot centres in the view and steps off an occupied spot', () => {
+    const view = { x: 100, y: 100, width: 600, height: 400 }
+    const first = placementSpot(view, [])
+    expect(first).toEqual({ x: 300, y: 264 })
+    const second = placementSpot(view, [{ id: 'n', topicId: 'a', ...first, width: 200, height: 72 }])
+    expect(second).toEqual({ x: 324, y: 288 })
+    expect(clampToCanvas(-5.4, 3.6)).toEqual({ x: 0, y: 4 })
   })
 })

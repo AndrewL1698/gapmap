@@ -159,3 +159,53 @@ export function renderableMap(
     .filter((e): e is MapEdge => !!e && drawn.has(e.fromTopicId) && drawn.has(e.toTopicId))
   return { nodes, edges, duplicateNodeIds }
 }
+
+/** Topic ids from `topicIds` that have no drawn node: the Unplaced tray (GLOSSARY "Unplaced topic"). */
+export function unplacedTopicIds(topicIds: Iterable<string>, nodes: TopicNode[]): string[] {
+  const placed = new Set(nodes.map((n) => n.topicId))
+  return [...topicIds].filter((id) => !placed.has(id))
+}
+
+/**
+ * Whether a new edge `from → to` of `kind` may be added: not a self-edge and
+ * not already on the canvas (a related edge matches either direction).
+ * Counts hidden edges too, so placing a topic again can't double an edge.
+ */
+export function canConnect(existing: ShapeLike[], fromTopicId: string, toTopicId: string, kind: EdgeKind): boolean {
+  if (fromTopicId === toTopicId) return false
+  const id = edgeIdentity({ fromTopicId, toTopicId, kind })
+  return !existing.some((s) => {
+    const e = asEdge(s)
+    return !!e && edgeIdentity(e) === id
+  })
+}
+
+/** Edge shape ids with `topicId` at either end, drawn or hidden (for "Delete for good"). */
+export function edgeShapesTouching(existing: ShapeLike[], topicId: string): string[] {
+  return existing
+    .map(asEdge)
+    .filter((e): e is MapEdge => !!e && (e.fromTopicId === topicId || e.toTopicId === topicId))
+    .map((e) => e.id)
+}
+
+/** Keeps a node's top-left on the canvas (no negative coordinates), rounded to whole pixels. */
+export function clampToCanvas(x: number, y: number): { x: number; y: number } {
+  return { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)) }
+}
+
+/**
+ * Where to drop a new or re-placed node: centred in the visible area, nudged
+ * down-right past any node already sitting on that spot.
+ */
+export function placementSpot(
+  view: { x: number; y: number; width: number; height: number },
+  nodes: TopicNode[],
+): { x: number; y: number } {
+  let x = view.x + view.width / 2 - NODE_WIDTH / 2
+  let y = view.y + view.height / 2 - NODE_HEIGHT / 2
+  for (let i = 0; i < 20 && nodes.some((n) => Math.abs(n.x - x) < 24 && Math.abs(n.y - y) < 24); i++) {
+    x += 24
+    y += 24
+  }
+  return clampToCanvas(x, y)
+}
