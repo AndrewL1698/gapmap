@@ -19,7 +19,7 @@ import type { Group } from '../schemas/groups-schema'
 import type { Topic } from '../schemas/topics-schema'
 import type { Assessment } from '../schemas/assessments-schema'
 import { requireMember } from '../server/membership'
-import { deepSpaceGenerator, generateStructured, type RawGenerator } from '../ai/generate'
+import { TASK_MODEL_TIERS, deepSpaceGenerator, generateStructured, type RawGenerator } from '../ai/generate'
 import {
   SYLLABUS_INSTRUCTIONS,
   SyllabusMapSchema,
@@ -178,4 +178,4 @@ export function makeGenerateMap(
   }
 }
 
-export const generateMap = makeGenerateMap((env) => deepSpaceGenerator(env))
+export const generateMap = makeGenerateMap((env) => deepSpaceGenerator(env, TASK_MODEL_TIERS.syllabusMap))

@@ -23,7 +23,7 @@ import type { Topic } from '../schemas/topics-schema'
 import type { Question } from '../schemas/questions-schema'
 import type { Session, SessionPhase } from '../schemas/sessions-schema'
 import { requireMember } from '../server/membership'
-import { deepSpaceGenerator, generateStructured, type RawGenerator } from '../ai/generate'
+import { TASK_MODEL_TIERS, deepSpaceGenerator, generateStructured, type RawGenerator } from '../ai/generate'
 import {
   QUESTIONS_INSTRUCTIONS,
   SessionQuestionsSchema,
@@ -351,5 +351,5 @@ export function makeStartStudy(makeGenerator: (env: Env) => RawGenerator): Actio
 }
 
 export const createSession = makeCreateSession()
-export const startPreTest = makeStartPreTest((env) => deepSpaceGenerator(env))
-export const startStudy = makeStartStudy((env) => deepSpaceGenerator(env))
+export const startPreTest = makeStartPreTest((env) => deepSpaceGenerator(env, TASK_MODEL_TIERS.sessionQuestions))
+export const startStudy = makeStartStudy((env) => deepSpaceGenerator(env, TASK_MODEL_TIERS.studyOutline))
