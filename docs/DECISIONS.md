@@ -112,6 +112,14 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** a client-side undo stack that also covers renames and record deletes.
 - **Why:** the CanvasRoom's per-peer stacks are the documented primitive and already satisfy "undo only reverts my own edits". They cover moving, adding, placing, deleting and connecting. Renames and *Delete for good* are record writes, so undo doesn't touch them (consistent with D13), and the toolbar tooltip says so. The server drops a peer's stack on disconnect, so a refresh or reconnect starts a fresh history. Known gap.
 
+## D28: Clicking my current rating clears it; unrated is never red
+- **Alternatives:** no way to un-rate; a separate "clear" button.
+- **Why:** a misclick shouldn't stick forever, and the three dots stay the only control. Clearing removes my `confidence` row (`delete: 'own'`). A topic with no rows has no group confidence. It is grey and counted as unrated, never ranked, so "nobody rated it" isn't confused with "everyone is lost" (GLOSSARY).
+
+## D29: Ratings of a topic deleted for good are left in place, and readers skip them
+- **Alternatives:** delete every rating when the topic is deleted for good.
+- **Why:** `confidence` delete is `'own'`, so a member can't remove other members' rows (and an action for this cleanup isn't worth it). `aggregateConfidence` only counts rows whose topic exists, so leftovers are invisible and harmless.
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|

@@ -261,3 +261,47 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Commands run:** `npx tsc --noEmit`, `eslint`: pass. Unit tests: 33/33. `npx deepspace test run e2e --grep "map editing"`: pass (dev server stopped first, then restarted). Owner-billed AI calls: 1.
 
 **Not yet live:** this and the visibility fix (`9574e27`) need a redeploy, which needs your OK.
+
+## 2026-11-28 22:15 ET: M4, confidence ratings, node colors, Weakest topics
+
+**What I did:**
+- Created the branch `m4-confidence` from `main` (`e0ecd05`). No deploy: you'll test on localhost and then open a PR.
+- **Schema `confidence`**, as ARCHITECTURE §3 specifies:
+  - `userBound` + immutable `userId`;
+  - `uniqueOn ['topicId','userId']`;
+  - R `team`, C `true`, U/D `own`.
+- **Pure logic** in `lib/confidence.ts`:
+  - mean per topic;
+  - the §3 thresholds;
+  - the ranking (mean, then fewer raters, then title);
+  - my own ratings.
+  - Rows for deleted topics and out-of-range levels are skipped.
+- **The `useGroupConfidence` hook:**
+  - a first rating calls `createConfirmed`;
+  - a change calls `putConfirmed` on my row;
+  - my current level again calls `removeConfirmed` (D28);
+  - a `Duplicate` refusal is silent (another of my tabs got there first).
+- **Nodes:** the border and a light fill show the group color, and grey means unrated. A three-dot rater sits in the bottom-right of each node. It stops pointer-down, so it never starts a drag. The node also carries `data-confidence` / `data-raters`, a tooltip, and a legend in the status line.
+- **Sidebar:** a "Weakest topics" panel first in the aside. It ranks rated topics with my rater on each row, and "N unrated topics" expands into a list you can rate from.
+- **E2E:** `collab.spec.ts` "confidence: ratings combine per member, live, and persist" follows PLAN M4 step by step, plus the tie-break, clearing, and keeping the node and sidebar raters in sync. Screenshot: `test-results/m4-confidence.png` (checked: colors, rings and the sidebar ranking all show).
+
+**Files touched:**
+- New: `src/schemas/confidence-schema.ts`, `src/lib/{confidence,confidence.test,use-group-confidence}.ts`, `src/components/map/{ConfidenceRater,WeakestTopicsPanel}.tsx`, `src/components/map/confidence-styles.ts`
+- Changed: `src/schemas.ts`, `src/components/map/{MapCanvas,MapEditor}.tsx`, `src/pages/(app)/(protected)/g/[groupId].tsx`, `tests/collab.spec.ts`, docs (ARCHITECTURE §3/§9 #32, DECISIONS D28–D29, PLAN)
+
+**Assumptions made:**
+- Ratings wait on the record room's `ready`, not on the canvas's `canWrite`, because they're records.
+- Every topic is rateable from the sidebar, placed or unplaced.
+
+**Commands run:**
+- `npx tsc --noEmit`, `npx eslint`, `npm run build`: pass.
+- `npx deepspace test run all`: 42 unit tests and 22 Playwright tests pass, with no schema-lint warnings. I stopped your dev server on :5173 first and restarted `npx deepspace dev start` afterwards.
+- Owner-billed AI calls: 7 (1 targeted run, then two full runs; the second run was only to read the unit count, which was my mistake).
+
+**Known gaps / notes:**
+- A forged `userId` or a duplicate create isn't exercised from the browser. It relies on the SDK source (ARCHITECTURE §9 #32).
+- A peer whose `getUserColor` is yellow or green tints the map with a viewport box close to a confidence color, until it fades after 3 s. It's cosmetic, and I left it alone.
+
+**What you should verify by hand:**
+- [ ] PLAN M4 two-browser checklist on `http://localhost:5173`.
+- [ ] Then: push `m4-confidence` and open the PR to `main` (only when you ask).

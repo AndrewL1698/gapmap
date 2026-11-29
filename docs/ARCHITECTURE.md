@@ -92,6 +92,9 @@ No `userBound` on `userId`: only server actions write here, and they set it expl
 
 `teamField: 'groupId'`, `ownerField: 'userId'`, `uniqueOn: ['topicId','userId']`. R `'team'` · C `true` · U `'own'` · D `'own'`.
 `userBound` + `uniqueOn` means a client can neither rate as someone else nor create a second rating. A duplicate create comes back as an ack refusal, so the UI calls `put` on the existing row.
+Shipped in M4 (`src/lib/confidence.ts`, `src/lib/use-group-confidence.ts`):
+- Clicking my current level again removes my row, which clears my rating (D28).
+- Readers skip rows whose topic is gone (D29) and any `level` other than 0/1/2, because the schema can't range-check a number.
 
 ### `sessions`
 | column | storage | interpretation | flags |
@@ -334,3 +337,4 @@ No payments (see DECISIONS, Excluded features). Known gap: no per-group daily ca
 | 29 | Every `moveShape` is its own undo entry | `worker.js` CanvasRoom `CANVAS_MOVE` → `pushUndo` | **VERIFIED from source** (M3). Hence D25 |
 | 30 | The mover's own `shapes` reflects its `moveShape` | `index.js` `useCanvas` (no local apply); room broadcasts with the sender excluded | **CONTRADICTED** (M3): the mover keeps a local override (`lib/map-drag.ts`) |
 | 31 | Canvas undo stacks survive a reconnect | `worker.js` CanvasRoom `onDisconnect` deletes the user's stacks | **CONTRADICTED**: a refresh starts a fresh history (D27) |
+| 32 | `userBound` stamps the caller and keeps it on update; `uniqueOn` refuses a second row | `worker.js` `putRecord` (~1543: create sets `userBound` columns to the caller; ~1553: update keeps the stored value; ~1635: `Duplicate: …` refusal) | **VERIFIED from source** (M4). The e2e test shows two members' ratings stay separate across a refresh; forged-id and duplicate creates aren't exercised from the browser |

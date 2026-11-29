@@ -94,7 +94,9 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - The color thresholds match ARCHITECTURE §3.
 - Unrated topics are grey and left out of the ranking.
 
-**Two-browser checklist:**
+**Branch and checks:** built on `m4-confidence` and checked on **localhost**. The deploy is deferred until the PR to `main`. `collab.spec.ts` "confidence: …" automates the three steps below. The hand run is still open.
+
+**Two-browser checklist (localhost):**
 - [ ] A rates topic X red, B rates it green. Both see yellow.
 - [ ] B changes to red. Both see red, and X rises to the top of Weakest.
 - [ ] A refreshes. A's rating is still there, and B's rating didn't overwrite A's.
