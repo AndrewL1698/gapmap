@@ -126,6 +126,10 @@ function MemberList({ groupId }: { groupId: string }) {
       </h2>
       {status === 'loading' ? (
         <p className="mt-3 text-sm text-muted-foreground">Loading members…</p>
+      ) : status === 'error' ? (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          Could not load members.
+        </p>
       ) : (
         <ul className="mt-3 space-y-2">
           {records.map((m) => (

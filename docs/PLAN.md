@@ -126,7 +126,7 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - Checked on live 2026-11-28 ~22:55 by you (all pass). Finding: an answer can't be changed after clicking. That is by design (D33); the UI now says so.
 
 ## M6: Polish, empty/error states, README writeup (timebox: 23:15 to 23:50)
-Start only after M5 is merged, because the polish touches files M5 also changes.
+Start only after M5 is merged, because the polish touches files M5 also changes. Built 22:58–23:05 on `m6-polish` (from `origin/main` after PR #2) by three parallel subagents with separate file ownership.
 
 **Identity pass first (≤15 min, in this order).** Keep the DeepSpace slate theme. The app looks generic because of leftover scaffold text, not because of its colors. No new theme, no custom fonts, and no restyling of `src/components/ui/`.
 1. **App name (most important).** Set `APP_NAME` in `src/constants.ts` to `GapMap`. It's currently `gapmap-andrewl`, which shows in the nav, on `/home` and on the landing page. Then check that page titles and SEO (`src/seo.ts`, `Seo.tsx`) say "GapMap". Leave the app id, worker name and `*.app.space` URL unchanged, because those are deployment identity.
@@ -140,8 +140,9 @@ Start only after M5 is merged, because the polish touches files M5 also changes.
 4. **Signature color:** a small red/yellow/green mark next to "GapMap" in the nav, and the same three colors in the landing page's steps. Reuse `SWATCH` from `src/components/map/confidence-styles.ts`.
 
 **Then:**
-- Empty states: no groups, no topics, no assessments, nothing rated, no sessions.
-- Every AI path has an error state. There are no dead spinners.
-- README filled in: features used, cuts, main tradeoff, agent vs. human verification, known gaps.
+- [x] Identity pass 1–4 (`3dbf266`). `/home` is a welcome with a link to `/groups`, not a redirect, because the specs load `/home` and expect the nav.
+- [x] Empty states: no groups, no topics, no assessments, nothing rated, no sessions (most already existed; audit fixed 7 gaps, `c0b0109`).
+- [x] Every AI path has an error state. There are no dead spinners. Left: D32 (session stuck `generating` if the worker dies).
+- [x] README filled in: features used, cuts, main tradeoff, agent vs. human verification, known gaps. "What I verified/changed" is a draft for you to confirm.
 - Final deploy (with your approval) and a last full two-browser run of the core path F1 to F5.
 - **Hard stop at 23:50:** whatever is deployed and verified is the submission.

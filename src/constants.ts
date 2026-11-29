@@ -1,5 +1,6 @@
-/** App name — replaced by the CLI during scaffolding */
-export const APP_NAME = 'gapmap-andrewl'
+/** Display name shown in the nav, landing page and SEO tags. Not the
+ *  deployment identity: that is APP_ID / wrangler.toml. */
+export const APP_NAME = 'GapMap'
 
 /** Immutable app identity — data scope keys to this, so renames never
  *  strand your records.

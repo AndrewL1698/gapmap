@@ -1,5 +1,5 @@
 /**
- * Top nav — minimal placeholder bar wired to the app's mechanisms:
+ * Top nav — GapMap brand mark plus the app's mechanisms:
  * nav.ts-driven links (with role/dev filtering), sign-in via <AuthOverlay>,
  * and sign-out. Restyle or rebuild it freely; keep the data-testid hooks
  * (`app-navigation`, `nav-sign-in-button`, `nav-user-name`, `nav-user-email`)
@@ -16,6 +16,7 @@ import { APP_NAME } from '../constants'
 import type { Role } from '../constants'
 import { nav } from '../nav'
 import { cn } from '../lib/utils'
+import { SWATCH } from './map/confidence-styles'
 import {
   Avatar,
   AvatarFallback,
@@ -71,7 +72,12 @@ export default function Navigation() {
     <>
       <nav data-testid="app-navigation" className="border-b border-border bg-background">
         <div className="mx-auto flex h-12 max-w-7xl items-center gap-4 px-4">
-          <Link to="/home" className="text-sm font-semibold text-foreground">
+          <Link to="/home" className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <span className="flex items-center gap-0.5" aria-hidden>
+              <span className={cn('h-2 w-2 rounded-full', SWATCH.red)} />
+              <span className={cn('h-2 w-2 rounded-full', SWATCH.yellow)} />
+              <span className={cn('h-2 w-2 rounded-full', SWATCH.green)} />
+            </span>
             {APP_NAME}
           </Link>
 

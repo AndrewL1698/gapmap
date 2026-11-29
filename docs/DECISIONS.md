@@ -137,6 +137,10 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** allow changes until the host moves the phase on (`update: 'own'` on `choiceIndex`), or through an action that checks the phase.
 - **Why:** RBAC can't see the session phase, so an editable answer could be changed during study and inflate the pre-test score that drives the outline and results. A phase-checking action was ~20–30 min we didn't have. Found in the M5 live check: a misclick is permanent, so the test now says "Answers lock when you click, so choose carefully." Known gap for the README.
 
+## D34: The client re-checks the map generation lock every 5 s
+- **Alternatives:** check the lock only on re-render (M2 behaviour).
+- **Why:** a lock left by a crashed `generateMap` call goes stale after 3 minutes on the server (D24), but the syllabus panel stayed in "A member is generating the map…" until a reload. `GroupMap` now ticks `useNow(5000)` only while a lock exists, so the panel frees itself when the server would.
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|

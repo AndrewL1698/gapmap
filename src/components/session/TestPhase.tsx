@@ -22,6 +22,8 @@ interface TestPhaseProps {
   me: string
   /** This phase's questions, in display order. */
   questions: RecordData<Question>[]
+  /** Status of the session's questions query. */
+  questionsStatus: 'loading' | 'ready' | 'error'
   /** Every answer in the session. */
   answers: RecordData<Answer>[]
   /** Active members' userIds, for group progress. */
@@ -112,7 +114,17 @@ export function TestPhase(p: TestPhaseProps) {
       </div>
 
       {p.questions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Loading questions…</p>
+        p.questionsStatus === 'loading' ? (
+          <p className="text-sm text-muted-foreground">Loading questions…</p>
+        ) : p.questionsStatus === 'error' ? (
+          <p role="alert" data-testid="questions-error" className="text-sm text-destructive">
+            Could not load the questions. Refresh to try again.
+          </p>
+        ) : (
+          <p data-testid="questions-empty" className="text-sm text-muted-foreground">
+            This {label.toLowerCase()} has no questions.{p.isHost ? ' You can move the session on below.' : ''}
+          </p>
+        )
       ) : (
         <ol className="flex flex-col gap-4">
           {p.questions.map((q, i) => (
@@ -136,7 +148,11 @@ export function TestPhase(p: TestPhaseProps) {
           p.hostControls
         ) : (
           <p data-testid="waiting-for-host" className="text-sm text-muted-foreground">
-            {done ? p.waitingText : 'Answer every question, then wait for the host.'}
+            {done
+              ? p.waitingText
+              : p.questionsStatus === 'ready' && p.questions.length === 0
+                ? 'Waiting for the host to move the session on.'
+                : 'Answer every question, then wait for the host.'}
           </p>
         )}
       </div>

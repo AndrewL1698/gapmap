@@ -18,6 +18,7 @@ import { planPlacement } from '@/lib/map-shapes'
 import type { GenerateMapData } from '../../actions/map'
 import type { Group } from '../../schemas/groups-schema'
 import type { Topic } from '../../schemas/topics-schema'
+import { useNow } from '../session/use-now'
 import { MapEditor } from './MapEditor'
 import { SyllabusPanel, type GenerationState } from './SyllabusPanel'
 
@@ -50,6 +51,9 @@ export function GroupMap({ group }: { group: Group }) {
   }
 
   const topics = useMemo(() => new Map(topicRecords.map((r) => [r.recordId, r.data])), [topicRecords])
+  // Re-check the lock every few seconds, so a lock left stale by a crashed
+  // generation (older than MAP_LOCK_STALE_MS) frees the panel without a reload.
+  const now = useNow(5000, !!group.mapGenStartedAt && generation.kind !== 'generating')
 
   if (status === 'loading') {
     return <p className="py-12 text-center text-sm text-muted-foreground">Loading map…</p>
@@ -66,7 +70,7 @@ export function GroupMap({ group }: { group: Group }) {
     return (
       <SyllabusPanel
         state={generation}
-        lockedByOther={generation.kind !== 'generating' && isMapLockFresh(group.mapGenStartedAt)}
+        lockedByOther={generation.kind !== 'generating' && isMapLockFresh(group.mapGenStartedAt, now)}
         canStart={canWrite}
         onGenerate={generate}
       />
