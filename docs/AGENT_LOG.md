@@ -84,3 +84,12 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Commands run:** none (doc edits only).
 **What you should verify by hand:**
 - [ ] M1 is not yet committed or deployed. The deploy checkpoint (commit, then deploy after your OK, then re-run the checklist on the live URL) is still open.
+
+## 2026-11-28 19:30 ET: M1 commit and deploy (release #2)
+**What I did:** Committed M1 in four commits (`d78089a`, `7c81906`, `a895bb2`, `77e817d`). Deployed with your approval as release #2 to https://gapmap-andrewl.app.space. The source is GitHub, so deploy shipped the local checkout and did no Git operations. Nothing was pushed to GitHub.
+**Live check (curl only; no two-browser run on live, as you asked):** `/groups` and `/join/<code>` return 200, `/api/auth/ok` returns 200, and `createGroup`/`joinGroup` without a token return 401. `deepspace status` shows release #2 live.
+**Files touched:** `docs/AGENT_LOG.md`.
+**Commands run:** `git commit` ×5, `npx deepspace deploy`, `npx deepspace status`, `curl` checks.
+**What you should verify by hand:**
+- [ ] Optional: one create-and-join pass on the live URL. Live data is separate from local, so the groups from local runs aren't there.
+- [ ] The M1 commits are local only. Push to GitHub yourself when you want them there.
