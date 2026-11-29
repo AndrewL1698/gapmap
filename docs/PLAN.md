@@ -124,6 +124,20 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - [ ] Post-test, then results. Pre and post numbers are plausible for both, and "me" differs per browser.
 
 ## M6: Polish, empty/error states, README writeup (timebox: 23:15 to 23:50)
+Start only after M5 is merged, because the polish touches files M5 also changes.
+
+**Identity pass first (≤15 min, in this order).** Keep the DeepSpace slate theme. The app looks generic because of leftover scaffold text, not because of its colors. No new theme, no custom fonts, and no restyling of `src/components/ui/`.
+1. **App name (most important).** Set `APP_NAME` in `src/constants.ts` to `GapMap`. It's currently `gapmap-andrewl`, which shows in the nav, on `/home` and on the landing page. Then check that page titles and SEO (`src/seo.ts`, `Seo.tsx`) say "GapMap". Leave the app id, worker name and `*.app.space` URL unchanged, because those are deployment identity.
+2. **Landing page** (`src/pages/index.tsx`): replace "A DeepSpace app with a static front door…" with the SPEC pitch:
+   - a one-line headline;
+   - the three steps: paste a syllabus → rate your confidence → run a study session;
+   - a "Get started" link.
+
+   Keep it static, with no auth call and no socket. `smoke.spec.ts` checks this.
+3. **`/home`** (`src/pages/(app)/home.tsx`): remove the "This is a placeholder page…" text. Either redirect to `/groups` or show a short welcome that links there.
+4. **Signature color:** a small red/yellow/green mark next to "GapMap" in the nav, and the same three colors in the landing page's steps. Reuse `SWATCH` from `src/components/map/confidence-styles.ts`.
+
+**Then:**
 - Empty states: no groups, no topics, no assessments, nothing rated, no sessions.
 - Every AI path has an error state. There are no dead spinners.
 - README filled in: features used, cuts, main tradeoff, agent vs. human verification, known gaps.

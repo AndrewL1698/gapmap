@@ -314,3 +314,12 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 
 **What you should verify by hand:**
 - [ ] Review and merge the PR, then decide when to deploy (`npx deepspace deploy` needs your OK).
+
+## 2026-11-28 22:45 ET: M6 plan, identity pass
+
+**What I did:**
+- Added an "Identity pass" to the top of PLAN M6, at your request. Renaming the app to **GapMap** comes first. Then come the landing-page copy, removing the `/home` placeholder, and the red/yellow/green signature mark.
+- Decision: keep the DeepSpace slate theme. The app looks generic because of leftover scaffold text ("gapmap-andrewl", "A DeepSpace app with a static front door", "This is a placeholder page"), not its colors. A restyle this close to the deadline adds risk for little gain. I wrote the reasons in PLAN M6 rather than adding a numbered DECISIONS entry, so its number can't clash with the M5 session's.
+- Committed only `docs/PLAN.md` and this log on `m5-sessions`. The M5 work in progress (untracked files) was left alone.
+
+**What you should verify by hand:** nothing. This was docs only.
