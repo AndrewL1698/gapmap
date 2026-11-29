@@ -93,3 +93,17 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **What you should verify by hand:**
 - [ ] Optional: one create-and-join pass on the live URL. Live data is separate from local, so the groups from local runs aren't there.
 - [ ] The M1 commits are local only. Push to GitHub yourself when you want them there.
+
+## 2026-11-28 19:35 ET: M2 step 1, structured-output spike
+**What I did:**
+- Wrote `tests/fixtures/syllabus.txt` (a 3 KB Calc II syllabus: 14 weeks, 2 quizzes, 2 prelims, a final).
+- Wrote `src/ai/generate.ts`: `generateStructured(generator, request)`, which runs the strict Zod check plus an optional cross-reference check, retries once, and never throws, plus `deepSpaceGenerator(env)`, which calls `generateText` + `Output.object` through `createDeepSpaceAI(env,'anthropic')` with `claude-sonnet-5-5` checked via `getDeepSpaceAIModel`.
+- Wrote `src/ai/syllabus-map.ts`: `SyllabusMapSchema`, the instructions (syllabus treated as untrusted data), `checkSyllabusMap` (duplicate keys fail), and `resolveMap` (drops dangling, self and duplicate edges).
+- Ran the spike through a temporary `spikeMap` action and a throwaway Playwright spec + config against your running dev server on :5173. The test runner can't start a second Vite, as in M1. Spike files removed afterwards.
+- **Result:** variant (a), the strict schema with default structured output, worked first time: 10.5 s and 8.6 s, attempt 1 both times, 14 topics, 14 to 15 edges, 5 assessments with correct dates. The fallbacks (b to d) were never tried. Recorded in D19 and ARCHITECTURE §6, §9 #18 (VERIFIED) and #20 (VERIFIED for ~10 s locally).
+
+**Files touched:** `src/ai/generate.ts`, `src/ai/syllabus-map.ts`, `tests/fixtures/syllabus.txt`, `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, `docs/AGENT_LOG.md`.
+**Assumptions made:** The deployed Worker behaves like local dev for a ~10 s action. That will be re-checked after the M2 deploy.
+**Commands run:** `npx tsc --noEmit` (pass); `npx playwright test -c tests/spike.config.ts` ×2 (temporary config, deleted). Two owner-billed AI calls.
+**What you should verify by hand:**
+- [ ] Nothing yet; this is covered by the M2 checklist.

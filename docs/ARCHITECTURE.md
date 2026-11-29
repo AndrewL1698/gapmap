@@ -203,10 +203,11 @@ On AI failure (after one retry): set `aiStatus: 'failed'`, set `aiError`, leave 
 const ai = createDeepSpaceAI(env, 'anthropic')           // no authToken → owner pays
 const model = getDeepSpaceAIModel(MODEL_ID)               // catalog check, MODEL_ID = 'claude-sonnet-5-5'
 // generateObject is deprecated in ai@7 → generateText + Output.object
-const { output } = await generateText({ model: ai(model.id), output: Output.object({ schema }), system, prompt, maxOutputTokens: 8000 })
+const { output } = await generateText({ model: ai(model.id), output: Output.object({ schema }), instructions, prompt,
+  maxOutputTokens: 8000, providerOptions: { anthropic: { effort: 'low' } } })   // `system` is deprecated in ai@7
 ```
 - `schema.safeParse(output)` is always re-run, including the cross-reference checks below. On failure or throw: **one retry**, then return a typed failure.
-- Fallback if the proxy rejects structured output (the M2 spike decides this): ask for JSON only in the prompt, strip code fences, then `JSON.parse` + `safeParse`.
+- The M2 spike showed native structured output works through the proxy with the strict schema, so there is no JSON-prompt fallback (D19).
 - Syllabus text is untrusted input. The model gets **no tools**, its output is only ever validated data written into the caller's own group, and the system prompt tells it to treat the syllabus as data.
 
 ### 6.1 Syllabus → map (`generateMap`)
@@ -316,9 +317,9 @@ No payments (see DECISIONS, Excluded features). Known gap: no per-group daily ca
 | 15 | Server actions validate the JWT and bypass RBAC; `tools.create(coll, data, recordId)` | `/guides/server-actions`, `src/server/action-routes.ts` | **VERIFIED** |
 | 16 | `createdBy` on action-written rows = caller | `action-routes.ts` sends `X-User-Id: userId`; `putRecord` inserts `_created_by = userId` (`worker.js:~1660`) | **VERIFIED** (M1, from source) |
 | 17 | `createDeepSpaceAI` without `authToken` bills the owner | `/sdk-reference/worker/ai` | **VERIFIED** |
-| 18 | Structured output with Zod | `/sdk-reference/worker/ai` (silent); `ai@7` types: `generateObject` deprecated → `generateText` + `Output.object` | **UNKNOWN** through the DeepSpace proxy. Spike first in M2 |
+| 18 | Structured output with Zod | `/sdk-reference/worker/ai` (silent); `ai@7` types: `generateObject` deprecated → `generateText` + `Output.object` | **VERIFIED** (M2 spike): strict Zod schema (regex, min/max) accepted through the proxy; valid on the first attempt in 2 of 2 runs (D19) |
 | 19 | Model catalog helpers exist | `/guides/ai-chat#agent-capable-models`; `worker.d.ts:2599` (`getDeepSpaceAIModel`, `listDeepSpaceAgentModels`, `resolveDeepSpaceAgentModel`) | **VERIFIED** |
-| 20 | Long synchronous AI call inside an action is fine | `/guides/server-actions` (actions don't stream); no timeout documented | **UNKNOWN**. Fallback: `/guides/background-jobs` (JobRoom) |
+| 20 | Long synchronous AI call inside an action is fine | `/guides/server-actions` (actions don't stream); no timeout documented | **VERIFIED for ~10 s** (M2 spike, local dev): a syllabus-to-map call took 8.6 to 10.5 s inside an action with no timeout. Not measured on deployed Workers yet. Fallback still `/guides/background-jobs` (JobRoom) |
 | 21 | `uniqueOn` + `userBound` enforce one rating per user per topic | `/concepts/permissions#uniqueon` | **VERIFIED** |
 | 22 | `writableFields` limits host updates to timer/phase fields | `/sdk-reference/worker/schemas#rolepermissions` | **VERIFIED** |
 | 23 | Files can be shared privately within a group | `/sdk-reference/client/files#scopes` (`self` = uploader only, `app` = world-readable) | **CONTRADICTED**: no group scope. Syllabus files are read in the browser; materials go to the knowledge base |

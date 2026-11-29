@@ -1,0 +1,54 @@
+MATH 1920: Calculus II
+Fall 2026, Section 003. Lectures MWF 10:10 to 11:00, Malott Hall 251.
+
+Course description
+Calculus II continues the study of single-variable calculus. We develop techniques
+of integration, apply integrals to geometry and physics, study improper integrals,
+and spend the second half of the term on sequences, infinite series, and power
+series. Prerequisite: MATH 1910 (Calculus I) or equivalent.
+
+Learning outcomes
+By the end of the course you should be able to choose and carry out an appropriate
+integration technique, set up integrals for areas, volumes, and arc length, decide
+whether an improper integral or an infinite series converges, and represent
+functions as Taylor series with error bounds.
+
+Weekly schedule
+Week 1 (Aug 31): Review of the definite integral and the Fundamental Theorem of
+  Calculus. Substitution rule.
+Week 2 (Sep 7): Integration by parts. Repeated integration by parts and tabular method.
+Week 3 (Sep 14): Trigonometric integrals and trigonometric substitution.
+Week 4 (Sep 21): Partial fractions. Strategy for integration.
+Week 5 (Sep 28): Numerical integration (trapezoid and Simpson's rules) and error bounds.
+  Improper integrals, comparison test for integrals.
+Week 6 (Oct 5): Applications: area between curves, volumes by disks/washers and shells.
+Week 7 (Oct 12): Arc length and surface area of revolution. Review.
+Week 8 (Oct 19): Sequences: limits, monotone and bounded sequences.
+Week 9 (Oct 26): Infinite series, geometric series, the divergence test, telescoping series.
+Week 10 (Nov 2): Integral test and p-series. Comparison and limit comparison tests.
+Week 11 (Nov 9): Alternating series test, absolute vs conditional convergence.
+  Ratio and root tests.
+Week 12 (Nov 16): Power series, radius and interval of convergence.
+Week 13 (Nov 23): Taylor and Maclaurin series. (No class Nov 27, Thanksgiving.)
+Week 14 (Nov 30): Taylor's inequality and error bounds; applications of Taylor
+  polynomials. Review.
+
+Assessments and grading
+- Weekly problem sets (15%), due Fridays on Gradescope.
+- Quiz 1 (5%), Friday September 18, 2026: substitution and integration by parts.
+- Prelim 1 (20%), Tuesday October 13, 2026, 7:30 pm: all integration techniques,
+  numerical integration, improper integrals.
+- Quiz 2 (5%), Friday October 30, 2026: sequences and the basics of series.
+- Prelim 2 (20%), Tuesday November 17, 2026, 7:30 pm: applications of integration,
+  sequences, and all convergence tests through the ratio and root tests.
+- Final exam (35%), Monday December 14, 2026, 2:00 pm: cumulative, with emphasis on
+  power series and Taylor series.
+
+Policies
+Late problem sets are accepted up to 24 hours late for half credit. Your lowest
+problem set score is dropped. Calculators are not permitted on quizzes, prelims,
+or the final. Collaboration on problem sets is encouraged, but each student must
+write up their own solutions and list their collaborators.
+
+Office hours
+Professor: Wednesdays 2 to 4 pm, Malott 532. TAs: see the course Canvas page.

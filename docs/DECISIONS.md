@@ -77,6 +77,7 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 ## D19: Model `claude-sonnet-5-5`, checked through the SDK catalog; `generateText` + `Output.object`
 - **Alternatives:** the catalog default `claude-opus-5-5` (slower and pricier for one-shot extraction); `generateObject` (deprecated in `ai@7`); a hardcoded allowlist.
 - **Why:** a good speed/quality balance for extraction and quizzes. `getDeepSpaceAIModel` keeps us on the installed catalog. Structured output through the proxy is undocumented, so M2 starts with a spike and has a JSON-prompt fallback.
+- **Spike result (M2, 2026-11-28 19:30 ET):** `generateText` + `Output.object` with the **strict** `SyllabusMapSchema` (regex, min/max, nullable) works through the proxy on the first try: two runs on `tests/fixtures/syllabus.txt` took 10.5 s and 8.6 s, each valid on attempt 1 (14 topics, 14 to 15 edges, 5 dated assessments, no dropped edges). `providerOptions.anthropic.effort: 'low'` stays. The JSON-prompt fallback, the loose model schema and `structuredOutputMode: 'jsonTool'` were not needed, so they were not kept. `instructions` is used instead of the deprecated `system`.
 
 ## D20: Member display names stored on `team_members`
 - **Alternatives:** set `roster: 'read-policy'` on users (names then show as Unknown, because users read is `'own'`); broaden users read (leaks email).
