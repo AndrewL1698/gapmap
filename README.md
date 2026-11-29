@@ -1,6 +1,6 @@
 # GapMap
 
-**See where your study group is lost.** Paste a syllabus, get a shared live concept map, rate your confidence, and run a study session aimed at the gaps.
+**See where your study group is lost!** Paste a syllabus, get a shared live concept map, rate your confidence, and run a study session aimed at the gaps.
 
 **Live:** https://gapmap-andrewl.app.space · [Try it in 10 minutes](#try-it-in-10-minutes) · [Architecture](docs/ARCHITECTURE.md) · [Decisions](docs/DECISIONS.md)
 
