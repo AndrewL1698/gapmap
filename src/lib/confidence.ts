@@ -10,6 +10,7 @@
  */
 
 import type { ConfidenceLevel } from '../schemas/confidence-schema'
+import type { Accuracy } from './session'
 
 export type ConfidenceColor = 'unrated' | 'red' | 'yellow' | 'green'
 
@@ -106,4 +107,46 @@ export function myRatings(rows: readonly RatingRow[], userId: string | null | un
 export function describeConfidence(c: TopicConfidence | undefined): string {
   if (!c) return 'Unrated'
   return `${confidenceColor(c.mean)} · avg ${c.mean.toFixed(1)} · ${c.raters} rated`
+}
+
+/**
+ * The rating a test accuracy suggests (stretch 1, DECISIONS D35): under 50%
+ * red, under 80% yellow, otherwise green. Null when nothing was answered.
+ */
+export function levelFromAccuracy(rate: number | null | undefined): ConfidenceLevel | null {
+  if (rate == null || Number.isNaN(rate)) return null
+  if (rate < 0.5) return 0
+  if (rate < 0.8) return 1
+  return 2
+}
+
+export interface RatingUpdate {
+  topicId: string
+  /** My current level, or null when I haven't rated the topic. */
+  from: ConfidenceLevel | null
+  to: ConfidenceLevel
+  correct: number
+  answered: number
+}
+
+/**
+ * The changes to MY ratings that my post-test accuracy suggests. Skips topics
+ * I didn't answer, topics deleted since (D29), and topics already at the
+ * suggested level. Only my own rows are ever touched (`update: 'own'`, D3).
+ */
+export function ratingUpdatesFromTest(
+  myAccuracy: ReadonlyMap<string, Accuracy>,
+  mine: ReadonlyMap<string, MyRating>,
+  liveTopicIds: ReadonlySet<string>,
+): RatingUpdate[] {
+  const out: RatingUpdate[] = []
+  for (const [topicId, acc] of myAccuracy) {
+    if (!liveTopicIds.has(topicId) || acc.answered === 0) continue
+    const to = levelFromAccuracy(acc.rate)
+    if (to === null) continue
+    const from = mine.get(topicId)?.level ?? null
+    if (from === to) continue
+    out.push({ topicId, from, to, correct: acc.correct, answered: acc.answered })
+  }
+  return out
 }

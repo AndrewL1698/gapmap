@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { aggregateConfidence, confidenceColor, myRatings, weakestTopics, type RatingRow } from './confidence'
+import {
+  aggregateConfidence,
+  confidenceColor,
+  levelFromAccuracy,
+  myRatings,
+  ratingUpdatesFromTest,
+  weakestTopics,
+  type MyRating,
+  type RatingRow,
+} from './confidence'
+import type { Accuracy } from './session'
 
 let n = 0
 const row = (topicId: string, userId: string, level: number): RatingRow => ({
@@ -85,5 +95,54 @@ describe('myRatings', () => {
     expect([...mine.keys()]).toEqual(['x', 'y'])
     expect(mine.get('x')?.level).toBe(0)
     expect(myRatings(rows, null).size).toBe(0)
+  })
+})
+
+describe('levelFromAccuracy (D35)', () => {
+  it('maps under 50% to red, under 80% to yellow, else green', () => {
+    expect(levelFromAccuracy(0)).toBe(0)
+    expect(levelFromAccuracy(0.49)).toBe(0)
+    expect(levelFromAccuracy(0.5)).toBe(1)
+    expect(levelFromAccuracy(0.79)).toBe(1)
+    expect(levelFromAccuracy(0.8)).toBe(2)
+    expect(levelFromAccuracy(1)).toBe(2)
+  })
+  it('is null when nothing was answered', () => {
+    expect(levelFromAccuracy(null)).toBeNull()
+    expect(levelFromAccuracy(undefined)).toBeNull()
+  })
+})
+
+describe('ratingUpdatesFromTest', () => {
+  const acc = (correct: number, answered: number): Accuracy => ({
+    correct,
+    answered,
+    rate: answered > 0 ? correct / answered : null,
+  })
+  const my = (level: 0 | 1 | 2): MyRating => ({ recordId: `m${level}`, level })
+
+  it('suggests changes only where my level differs, skipping unanswered and deleted topics', () => {
+    const accuracy = new Map([
+      ['green-then-failed', acc(0, 2)],
+      ['unrated', acc(1, 2)],
+      ['already-green', acc(2, 2)],
+      ['unanswered', acc(0, 0)],
+      ['deleted', acc(0, 1)],
+    ])
+    const mine = new Map([
+      ['green-then-failed', my(2)],
+      ['already-green', my(2)],
+      ['unanswered', my(2)],
+    ])
+    const live = new Set(['green-then-failed', 'unrated', 'already-green', 'unanswered'])
+    expect(ratingUpdatesFromTest(accuracy, mine, live)).toEqual([
+      { topicId: 'green-then-failed', from: 2, to: 0, correct: 0, answered: 2 },
+      { topicId: 'unrated', from: null, to: 1, correct: 1, answered: 2 },
+    ])
+  })
+
+  it('is empty when my ratings already match', () => {
+    const accuracy = new Map([['x', acc(1, 1)]])
+    expect(ratingUpdatesFromTest(accuracy, new Map([['x', my(2)]]), new Set(['x']))).toEqual([])
   })
 })
