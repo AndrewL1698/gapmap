@@ -117,12 +117,13 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - Results show per-topic pre vs post accuracy for the group and for me.
 
 **Two-browser checklist:**
-- [ ] A starts a session (assessment, 30 min). B sees the lobby and both appear as present.
-- [ ] A starts the pre-test. Both get questions. Each answers.
-- [ ] A starts study. Both see the same outline. The weakest topic is first and longest.
-- [ ] A advances a block. B's view follows. B refreshes mid-block and the remaining time is correct.
-- [ ] B (not host) has no phase controls.
-- [ ] Post-test, then results. Pre and post numbers are plausible for both, and "me" differs per browser.
+- [x] A starts a session (assessment, 30 min). B sees the lobby and both appear as present.
+- [x] A starts the pre-test. Both get questions. Each answers.
+- [x] A starts study. Both see the same outline. The weakest topic is first and longest.
+- [x] A advances a block. B's view follows. B refreshes mid-block and the remaining time is correct.
+- [x] B (not host) has no phase controls.
+- [x] Post-test, then results. Pre and post numbers are plausible for both, and "me" differs per browser.
+- Checked on live 2026-11-28 ~22:55 by you (all pass). Finding: an answer can't be changed after clicking. That is by design (D33); the UI now says so.
 
 ## M6: Polish, empty/error states, README writeup (timebox: 23:15 to 23:50)
 Start only after M5 is merged, because the polish touches files M5 also changes.

@@ -92,6 +92,9 @@ export function TestPhase(p: TestPhaseProps) {
           <p className="text-sm text-muted-foreground">
             Answer on your own. You&apos;ll see the right answers in the results.
           </p>
+          <p data-testid="answer-lock-hint" className="text-sm font-medium text-foreground">
+            Answers lock when you click, so choose carefully.
+          </p>
         </div>
         <div className="flex flex-col items-end gap-0.5 text-sm">
           <span data-testid="my-progress" data-answered={myCount} data-total={p.questions.length}>

@@ -133,6 +133,10 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** a `generationStartedAt` column with a 3-minute staleness rule, like D24.
 - **Why:** time. `withAiLock` (`src/actions/sessions.ts`) marks the session `failed` on any refusal or thrown error, so Retry works in every case except the worker itself dying mid-call; then the session stays `generating` and the host must start a new session. A no-topics refusal happens before the lock, so the session stays idle in the lobby with the message shown to the host.
 
+## D33: Test answers lock on click
+- **Alternatives:** allow changes until the host moves the phase on (`update: 'own'` on `choiceIndex`), or through an action that checks the phase.
+- **Why:** RBAC can't see the session phase, so an editable answer could be changed during study and inflate the pre-test score that drives the outline and results. A phase-checking action was ~20–30 min we didn't have. Found in the M5 live check: a misclick is permanent, so the test now says "Answers lock when you click, so choose carefully." Known gap for the README.
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|

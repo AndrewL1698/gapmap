@@ -359,3 +359,11 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **What you should verify by hand:**
 - [ ] PLAN M4 two-browser checklist on live.
 - [ ] PLAN M5 two-browser checklist on live (about 3 AI calls).
+
+## 2026-11-28 22:58 ET: M5, live manual check and answer-lock hint
+
+**What you checked on live (all pass):** ratings combine to yellow and persist across a refresh (M4); B follows A's phase and block changes without a refresh; B's refresh mid-block keeps the block and countdown; B has no host controls; results show group and "me" columns and correct answer keys.
+
+**Finding:** a test answer can't be changed after clicking. That's by design (D33). I added a line above the questions: "Answers lock when you click, so choose carefully." UI copy only; it ships with the next deploy.
+
+**Commands run:** `npx tsc --noEmit`, `eslint`, `npx vitest run`, `npm run build`. Owner-billed AI calls: 0 by me (your live session used about 3).
