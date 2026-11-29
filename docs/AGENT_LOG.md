@@ -410,3 +410,5 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (114/114), `npm run build`, `npx deepspace test run` (smoke + api 16/16): all pass. No collab e2e for this feature (it would cost about 3 AI calls). Owner-billed AI calls: 0.
 
 **Not verified:** the panel in a real browser. That's the PLAN "Stretch 1" checklist, for you on live after deploy.
+
+**Deploy (23:14, with your OK):** ran `npx deepspace deploy` from the clean tree at `8af7cd9` (`m6-polish`). Live at https://gapmap-andrewl.app.space. Curl check on live: `/` serves the GapMap title, and `POST /api/actions/startStudy` without a token returns 401.
