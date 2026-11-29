@@ -389,7 +389,9 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
   - **README:** every section filled in from the docs. "What I verified/changed" is a draft taken from the logs, for you to confirm.
 - Docs: ticked PLAN M6 and added D34.
 
-**Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (110/110), `npm run build`: all pass. `npx deepspace test run` could not start because your dev server on :5173 holds vite's command lock, even with `--port=5180`. Owner-billed AI calls: 0.
+**Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (110/110), `npm run build`: all pass. Your dev server on :5173 held vite's command lock, so with your OK I stopped it (`deepspace dev kill --port 5173`). After that, `npx deepspace test run` (smoke + api) passed 16/16. The collab e2e specs were not rerun. Owner-billed AI calls: 0.
+
+**Deploy (23:03, with your OK):** ran `npx deepspace deploy` from the clean tree at `2a6d098` (`m6-polish`). Live at https://gapmap-andrewl.app.space; edge and data plane confirmed in 16 s. Curl check on live: `/` serves `<title>GapMap | Study-group concept maps</title>` and the new headline, and `POST /api/actions/createSession` without a token returns 401.
 
 **What you should verify by hand:**
 - [ ] Confirm the README's "What I verified/changed" draft.
