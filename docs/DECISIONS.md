@@ -90,6 +90,10 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** `admin: read true` for debugging.
 - **Why:** keeps "visible only to group members" literally true, even for the owner account. Debug through actions or logs.
 
+## D23: Action refusals are `{success:false}` on HTTP 200, not 4xx
+- **Alternatives:** change `src/server/action-routes.ts` to return 400 when an action fails.
+- **Why:** the scaffold route always returns the `ActionResult` body with 200 (`/guides/server-actions#action-return-shape`). Only 401 (no or invalid token) and 404 (unknown action) are HTTP errors. Changing the shared route for one acceptance line isn't worth diverging from the SDK contract. The client helper `src/lib/actions.ts` handles both paths. This supersedes PLAN M1's "4xx for a bad code".
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|

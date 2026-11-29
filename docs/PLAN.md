@@ -26,17 +26,17 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 
 **Acceptance:**
 - Creating a group writes one `groups` row and one owner `team_members` row. `createdBy` is the caller (closes ARCHITECTURE §9 #16).
-- `joinGroup` is idempotent and returns 4xx for a bad code.
+- `joinGroup` is idempotent and refuses a bad code with `{success:false}` (HTTP 200: the action route's contract, D23).
 - A non-member gets no `groups`/`team_members` rows over the socket.
 - A client `create` on `team_members` is refused (permission toast).
 - `api.spec.ts`: actions return 401 without a token. `collab.spec.ts`: B joins via the link and sees the group. C sees nothing.
 
 **Two-browser checklist:**
-- [ ] A creates "Calc II" and copies the invite link.
-- [ ] B opens the link, is prompted to sign in, and lands in the group. The member list shows A and B in both browsers.
-- [ ] Check ARCHITECTURE §9 #14: does B's group list update live after joining, or only after the forced navigation? Record the result.
-- [ ] C (non-member) opens `/g/<id>` and sees "not a member". Network tab: no group rows arrive.
-- [ ] B refreshes and is still a member.
+- [x] A creates "Calc II" and copies the invite link.
+- [x] B opens the link, is prompted to sign in, and lands in the group. The member list shows A and B in both browsers.
+- [x] Check ARCHITECTURE §9 #14: does B's group list update live after joining, or only after the forced navigation? Record the result. (Not live: only after a refresh or navigation.)
+- [x] C (non-member) opens `/g/<id>` and sees "not a member". Network tab: no group rows arrive. (Run with A as the non-member of B's group: only two test accounts.)
+- [x] B refreshes and is still a member.
 
 ## M2: Paste syllabus → AI → topics + assessments → nodes on canvas (timebox: 19:15 to 20:30)
 **Build, in this order:**

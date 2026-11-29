@@ -38,3 +38,49 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - [ ] Skim ARCHITECTURE §9. The CONTRADICTED and UNKNOWN rows changed the design (`team_members`, gated presence, actions-only joins).
 - [ ] Confirm `.dev.vars` is not tracked: `git ls-files .dev.vars` prints nothing.
 - [ ] Create two `@deepspace.test` accounts (PLAN, "Before M1").
+
+## 2026-11-28 18:55 ET: M1, groups, invite links, membership-scoped permissions
+**What I did:**
+- Added the `groups` and `team_members` schemas. Both use `read: 'team'` with a `teamField`, and every client role has `create: false`, so only the server actions write them.
+- Added the `createGroup` and `joinGroup` actions (Zod input, idempotent join, `uniqueOn` race treated as success) and `src/server/membership.ts` (`lookupMembership`, `requireMember`).
+- Added the pages `/groups` (list + create), `/g/:groupId` (name, invite link, members, or "not a member"), and `/join/:code` (joins, then does a full navigation). Added a Groups nav item.
+- Checked the SDK source:
+  - ARCHITECTURE §9 #14 is CONTRADICTED: the resubscribe reads `data.UserId`, but the column is `userId`, so a full navigation after joining is required.
+  - #16 is VERIFIED: `createdBy` is the caller.
+  - The SQL team filter also admits a row's creator (added to §2).
+- PLAN's "4xx for a bad code" doesn't hold, because the action route always answers 200. I logged this as DECISIONS D23 and corrected the PLAN wording.
+- Tests:
+  - `collab.spec.ts`: Alice creates; Bob as a non-member gets nothing (UI plus raw WebSocket frames); Bob joins via the link; Alice's member list updates live; Bob refreshes and re-opens the link; Alice can't see Bob's own group. Also a bad-code test.
+  - `api.spec.ts`: both actions return 401 without a token.
+
+**Files touched:**
+- New: `src/schemas/groups-schema.ts`, `src/schemas/team-members-schema.ts`, `src/server/membership.ts`, `src/actions/groups.ts`, `src/lib/actions.ts`, `src/pages/(app)/(protected)/groups.tsx`, `src/pages/(app)/(protected)/g/[groupId].tsx`, `src/pages/(app)/(protected)/join/[code].tsx`
+- Changed: `src/schemas.ts`, `src/actions/index.ts`, `src/nav.ts`, `tests/collab.spec.ts`, `tests/api.spec.ts`, `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/DECISIONS.md`
+
+**Assumptions made:**
+- With only two test accounts (Alice, Bob), the "non-member" in the tests is Bob before he joins, plus Alice looking at a group Bob created afterwards.
+- Display names come from the `users` row at join time, with "Member" as the fallback.
+- No rename UI in M1 (the schema allows owner rename; nothing uses it yet).
+
+**Commands run:**
+- `npx tsc --noEmit` (pass), `npm run build` (pass).
+- `npx deepspace test run e2e --port 5180`: 15/15 passed, no schema-lint warnings. The first attempt failed to start because Vite refuses a second dev server while one is running on 5173; you stopped yours.
+- A rerun with `--grep "groups:"` (2/2 passed).
+- No commits, no deploy.
+
+**What you should verify by hand:**
+- [ ] The two-browser checklist (PLAN M1), including the §9 #14 live-update check.
+- [ ] Not covered by automation: a client-side `create` on `team_members` is refused. It's enforced by `create: false` (`canCreate`, `worker.js:676`), but no test exercises it.
+- [ ] Restart your dev server (`npx deepspace dev start`).
+
+## 2026-11-28 19:20 ET: M1 manual two-browser check (run by you, local dev)
+**What I did:** Recorded your results in ARCHITECTURE §9 #14 and ticked the M1 checklist in PLAN.
+**Results:**
+- All manual steps passed: create, invite link, sign-in prompt, join, live member list for the existing member, refresh, re-open link, non-member deep link with no WS frames, bad invite code.
+- §9 #14 is confirmed by hand. A `/groups` tab B already had open did not show the newly joined group until it was refreshed, so the full navigation after joining stays.
+- The non-member check used A on B's group, because there are only two test accounts.
+
+**Files touched:** `docs/ARCHITECTURE.md`, `docs/PLAN.md`, `docs/AGENT_LOG.md`.
+**Commands run:** none (doc edits only).
+**What you should verify by hand:**
+- [ ] M1 is not yet committed or deployed. The deploy checkpoint (commit, then deploy after your OK, then re-run the checklist on the live URL) is still open.

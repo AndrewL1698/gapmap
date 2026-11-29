@@ -27,6 +27,7 @@ All group data lives in the single app record room (`SCOPE_ID`) and is isolated 
 - `team_members` (the name is fixed by the SDK) holds `teamId`, `userId`, `status`. A row counts when `status` is `'active'` or null.
 - Every group-owned collection declares `teamField: 'groupId'` and `read: 'team'`. The record room filters these at SQL level before anything is sent over the WebSocket (`executeTableQuery`, `worker.js:2245`).
 - `'team'` passes if the caller is the row's owner, OR a collaborator, OR an active member of `data[teamField]` (`checkPermissionLevel`, `worker.js:642`).
+- The SQL list filter is `teamField IN (<caller's active teamIds>) OR _created_by = <caller>`. It uses the row's **creator**, not `ownerField`, so a creator can always read rows they created (found in M1; no new exposure, see D11).
 - **`create` is role-only** (`canCreate`, `worker.js:676`). Creating a row is not membership-checked. Hence:
   - `groups` and `team_members` are `create: false` for clients and are written only by the `createGroup` / `joinGroup` actions.
   - AI output (`questions`, session `outline`) is written only by actions.
@@ -46,7 +47,7 @@ All columns are under `record.data`. `R/C/U/D` = read/create/update/delete for `
 | inviteCode | text | plain | required, immutable (12-char random, URL-safe) |
 
 `teamField: 'groupId'`. R `'team'` · C `false` · U `'own'` (creator = owner) · D `false`.
-Owner = `createdBy`. Actions act as the caller, so `createdBy` is the caller (verify in M1).
+Owner = `createdBy`. Actions act as the caller, so `createdBy` is the caller (verified in M1, §9 #16).
 
 ### `team_members`
 | column | storage | interpretation | flags |
@@ -311,9 +312,9 @@ No payments (see DECISIONS, Excluded features). Known gap: no per-group daily ca
 | 11 | Server can write canvas shapes (AI layout) | `/guides/canvas`, `/sdk-reference/worker/rooms` (no server API documented) | **UNKNOWN**: the client places shapes |
 | 12 | Presence via `usePresenceRoom(scopeId)` | `/guides/presence-and-cursors` | **VERIFIED**. Peers include `userEmail`, so the route is gated |
 | 13 | Presence route is safe by default | `realtime-routes.ts` (no gate) | **CONTRADICTED**: any signed-in or anonymous connection can join. Gated |
-| 14 | A new member's live queries refresh after joining | `notifyTeamMembershipChange` reads `record.data.UserId` (`worker.js:1396`) | **UNKNOWN** (likely SDK casing bug). Full navigation after join; verify in M1 |
+| 14 | A new member's live queries refresh after joining | `notifyTeamMembershipChange` reads `record.data.UserId` (`worker.js:1396`), but `rowToData` keys data by column name, `userId` (`worker.js:523`) | **CONTRADICTED** (M1, from source): the resubscribe never fires, and existing rows of the joined group are never re-broadcast. Confirmed by hand 2026-11-28: a `/groups` tab left open did not show the joined group until refreshed. The full navigation after join is required |
 | 15 | Server actions validate the JWT and bypass RBAC; `tools.create(coll, data, recordId)` | `/guides/server-actions`, `src/server/action-routes.ts` | **VERIFIED** |
-| 16 | `createdBy` on action-written rows = caller | `action-routes.ts` sends `X-User-Id: userId` | **UNKNOWN** (implied). Verify in M1 |
+| 16 | `createdBy` on action-written rows = caller | `action-routes.ts` sends `X-User-Id: userId`; `putRecord` inserts `_created_by = userId` (`worker.js:~1660`) | **VERIFIED** (M1, from source) |
 | 17 | `createDeepSpaceAI` without `authToken` bills the owner | `/sdk-reference/worker/ai` | **VERIFIED** |
 | 18 | Structured output with Zod | `/sdk-reference/worker/ai` (silent); `ai@7` types: `generateObject` deprecated → `generateText` + `Output.object` | **UNKNOWN** through the DeepSpace proxy. Spike first in M2 |
 | 19 | Model catalog helpers exist | `/guides/ai-chat#agent-capable-models`; `worker.d.ts:2599` (`getDeepSpaceAIModel`, `listDeepSpaceAgentModels`, `resolveDeepSpaceAgentModel`) | **VERIFIED** |
