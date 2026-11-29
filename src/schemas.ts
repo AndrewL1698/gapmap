@@ -12,10 +12,14 @@ import { usersSchema } from './schemas/users-schema'
 import { settingsSchema } from './schemas/admin-schema'
 import { groupsSchema } from './schemas/groups-schema'
 import { teamMembersSchema } from './schemas/team-members-schema'
+import { topicsSchema } from './schemas/topics-schema'
+import { assessmentsSchema } from './schemas/assessments-schema'
 
 export const schemas: CollectionSchema[] = [
   usersSchema,
   settingsSchema,
   groupsSchema,
   teamMembersSchema,
+  topicsSchema,
+  assessmentsSchema,
 ]

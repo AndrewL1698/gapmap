@@ -94,7 +94,7 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - [ ] Optional: one create-and-join pass on the live URL. Live data is separate from local, so the groups from local runs aren't there.
 - [ ] The M1 commits are local only. Push to GitHub yourself when you want them there.
 
-## 2026-11-28 19:35 ET: M2 step 1, structured-output spike
+## 2026-11-28 19:25 ET: M2 step 1, structured-output spike
 **What I did:**
 - Wrote `tests/fixtures/syllabus.txt` (a 3 KB Calc II syllabus: 14 weeks, 2 quizzes, 2 prelims, a final).
 - Wrote `src/ai/generate.ts`: `generateStructured(generator, request)`, which runs the strict Zod check plus an optional cross-reference check, retries once, and never throws, plus `deepSpaceGenerator(env)`, which calls `generateText` + `Output.object` through `createDeepSpaceAI(env,'anthropic')` with `claude-sonnet-5-5` checked via `getDeepSpaceAIModel`.
