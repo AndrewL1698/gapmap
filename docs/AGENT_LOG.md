@@ -216,3 +216,15 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **What you should verify by hand:**
 - [ ] PLAN M3 two-browser checklist on the live URL after deploy.
 - [ ] How it looks: the toolbar wraps at narrow widths, and a selected node shows a ring. I didn't take screenshots this round.
+
+## 2026-11-28 21:40 ET: M3 deploy
+
+**What I did:**
+- Ran `npx deepspace deploy` with your approval, from a clean `main` at `64470c9`. Live at https://gapmap-andrewl.app.space.
+- Smoke check on the live site:
+  - `GET /` → 200.
+  - `/ws/canvas/group:x` and `/ws/presence/group:x` with no token → 401, and the canvas route with a bad token → 401.
+  - `POST /api/actions/generateMap` with no auth → 401.
+
+**What you should verify by hand:**
+- [ ] PLAN M3 two-browser checklist on the live URL.
