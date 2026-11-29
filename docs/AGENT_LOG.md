@@ -350,7 +350,7 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - That each stored `correctIndex` matches the right option (the results screen wasn't captured).
 - Not deployed. The PLAN M5 two-browser checklist is still to do on the live URL.
 
-## 2026-11-28 22:44 ET: M4 + M5 deploy
+## 2026-11-28 22:41 ET: M4 + M5 deploy
 
 **What I did:** with your OK, ran `npx deepspace deploy` from a clean tree at `9eef783` (branch `m5-sessions`, which includes all of M4). Live at https://gapmap-andrewl.app.space; the edge and data plane were confirmed in 9 s.
 
