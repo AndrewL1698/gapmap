@@ -349,3 +349,13 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - A non-host `put` on the session being refused is enforced by RBAC (`update: 'own'` + `writableFields`) but no test sends one; the UI hides the controls.
 - That each stored `correctIndex` matches the right option (the results screen wasn't captured).
 - Not deployed. The PLAN M5 two-browser checklist is still to do on the live URL.
+
+## 2026-11-28 22:44 ET: M4 + M5 deploy
+
+**What I did:** with your OK, ran `npx deepspace deploy` from a clean tree at `9eef783` (branch `m5-sessions`, which includes all of M4). Live at https://gapmap-andrewl.app.space; the edge and data plane were confirmed in 9 s.
+
+**Commands run:** `npx deepspace deploy`. Smoke check on live with curl: `POST /api/actions/startPreTest` and `/createSession` without a token both return 401, and `/s/x` serves the app shell. Owner-billed AI calls: 0.
+
+**What you should verify by hand:**
+- [ ] PLAN M4 two-browser checklist on live.
+- [ ] PLAN M5 two-browser checklist on live (about 3 AI calls).
