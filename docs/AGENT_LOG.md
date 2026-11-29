@@ -178,3 +178,41 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - [ ] Optional: run `npx deepspace test run all` once with your dev server stopped.
 
 **M2 done.** Next is M3 (live canvas editing and room gating), in a new session.
+
+## 2026-11-28 21:35 ET: M3, live canvas editing with locked-down room access
+
+**What I did:**
+- **Room gating (first item):**
+  - `/ws/canvas/:docId` and `/ws/presence/:scopeId` now go through `groupRoomRoute`:
+    - no token or a bad token → 401;
+    - an id that isn't `group:<id>`, or a caller who isn't a member → 403;
+    - a failed lookup → 503.
+  - Members are forwarded as `member`. The gate reuses `lookupMembership` with `createActionTools`, now exported from `action-routes.ts`.
+- **Editor** (`MapEditor`, `MapCanvas`, `MapToolbar`, `UnplacedTray`):
+  - Drag with a live presence preview and one `moveShape` on drop.
+  - Add, rename (double-click or the toolbar), delete node or edge, the Unplaced tray (Place / Delete for good with a confirm), connect (prerequisite or related).
+  - Undo/redo (buttons and keys), a "Remove duplicate nodes" link, and peer viewport rectangles labelled with the member's name.
+  - Every control is disabled until `canWrite`.
+- **Three SDK facts from source changed the design** (D25 to D27, ARCHITECTURE §9 #29 to #31):
+  - Every `moveShape` is its own undo entry, so per-frame moves would wreck undo.
+  - The mover's own `shapes` never reflects its move, so the mover keeps a local override, cleared on a full resync or on a peer's move.
+  - Undo stacks are dropped on disconnect.
+- **Node delete now keeps its edges, hidden** (D26), so a single undo restores the node with its connections.
+- **`placementSpot`** drops new and re-placed nodes at the centre of the visible area, stepping clear of overlaps.
+
+**Files touched:**
+- New: `src/components/map/{MapEditor,MapToolbar,UnplacedTray}.tsx`, `src/lib/map-drag.ts` (+ test)
+- Changed: `src/components/map/{MapCanvas,GroupMap}.tsx`, `src/lib/map-shapes.ts` (+ test), `src/server/{realtime-routes,action-routes,membership}.ts`, `tests/{api,collab}.spec.ts`, docs
+
+**Commands run:**
+- `npx tsc --noEmit`, `npx eslint .`, `npm run build`: pass.
+- **`npx deepspace test run all`: 33 unit tests and 21 Playwright tests pass.** I stopped your dev server on :5173 first (PIDs 76617/76757), as you asked, so there was no workaround config this time. Then I restarted `npx deepspace dev start` in the background.
+- Owner-billed AI calls: 3 (one targeted e2e run, then the full run's M2 and M3 tests).
+
+**Deviations:**
+- The editor went in as one commit instead of one per sub-step, because of the deadline (it was 21:23 when M3 started, against a 21:30 timebox end).
+- Neither cut item was needed: viewports and connect both shipped.
+
+**What you should verify by hand:**
+- [ ] PLAN M3 two-browser checklist on the live URL after deploy.
+- [ ] How it looks: the toolbar wraps at narrow widths, and a selected node shows a ring. I didn't take screenshots this round.

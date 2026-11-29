@@ -156,23 +156,25 @@ There is **no stored `correct` column**: correctness is computed from `questions
 - **Operations:**
   - **Add node:** `topics.createConfirmed({groupId,title:'New topic'})`, then `addShape(topic node)`.
   - **Rename:** `topics.put(topicId,{title})`. Shapes are untouched.
-  - **Delete node:** `deleteShape` plus delete the edges touching it. The topic becomes **unplaced** (it has no topic shape). The **Unplaced topics** tray offers *Place* (addShape) or *Delete for good* (`topics.remove`).
-  - **Connect:** select the source, press Connect, click the target. This creates an edge shape. Duplicate same-direction edges are rejected client-side.
-  - **Drag:** local drag state overrides the shape's x/y while the pointer is down. `moveShape` is sent on each animation frame so peers see it live, plus once on pointer-up. This is needed because `moveShape`/`resizeShape`/`updateShape` broadcast only to *other* peers.
-  - **Undo/redo:** `undo()`/`redo()` from the hook, per peer.
+  - **Delete node:** `deleteShape` of the node only. Its edges stay, hidden, and return when the topic is placed again (D26). The topic becomes **unplaced** (it has no topic shape). The **Unplaced topics** tray offers *Place* (addShape at the visible centre) or *Delete for good* (`topics.remove`, plus the edges touching it, plus its id in `assessments.topicIds`).
+  - **Connect:** select the source, choose Prerequisite or Related, press Connect, click the target. This creates an edge shape. Self-edges and duplicates (related in either direction, hidden edges included) are rejected client-side (`canConnect`). An edge is selected through a wide invisible hit line and deleted like a node.
+  - **Drag (D25):** local drag state overrides the shape's x/y while the pointer is down. Peers see the drag live through presence `state.drag`, published once per animation frame. One `moveShape` is sent on pointer-up, because every `moveShape` is an undo entry. The mover keeps a local override afterwards, because moves are broadcast only to *other* peers and the hook doesn't apply them locally (`lib/map-drag.ts`).
+  - **Undo/redo:** `undo()`/`redo()` from the hook, per peer, with toolbar buttons and ⌘Z / ⇧⌘Z / Ctrl+Y. Layout only; the stack is lost on reconnect (D27).
 - **Orphan tolerance:** topic shapes whose topic record is gone are not rendered. Edges render only if both ends are rendered. Two shapes for the same topic (a race) render the oldest and show a "clean up duplicates" action.
 - **Initial layout after generation:** done by the client that ran `generateMap`, from the action's response. Columns by `week` (unknown week in a final column), rows in AI order, 260×120 px grid, wrapped into bands of 3 week columns so the map fits the page width. Placement waits for `canWrite` and skips topics that already have a node and edges that already exist, so it is idempotent. If the generating tab closes before placing, the topics stay unplaced (M3's tray recovers them). There's no documented server-side way to write canvas shapes (see §9).
-- **Viewports:** `setViewport` throttled on pan/zoom. Peers' viewports (filtered to `userId !== me`) are drawn as outlined rectangles labelled with `getUserColor(userId)` plus the member name from `team_members`.
+- **Viewports:** the map is a scroll container at zoom 1. `setViewport({x:scrollLeft, y:scrollTop, width, height, zoom:1})`, throttled to 100 ms, on connect, scroll and resize. Peers' viewports (filtered to `userId !== me`) are drawn as outlined rectangles labelled with `getUserColor(userId)` plus the member name from `team_members`.
 - **`canWrite`:** every edit control is disabled until `canWrite` is true, because mutations silently no-op otherwise.
 
 ## 5. Worker routes and server actions
 
-### 5.1 Realtime route lockdown (`src/server/realtime-routes.ts`)
-Add `requireGroupMember(c, id)` in front of `/ws/canvas/:docId` and `/ws/presence/:scopeId`:
+### 5.1 Realtime route lockdown (`src/server/realtime-routes.ts`), done in M3
+`groupRoomRoute` sits in front of `/ws/canvas/:docId` and `/ws/presence/:scopeId`:
 1. No `token`, or an invalid one → **401**. This also fixes anonymous read-only canvas access.
 2. `id` must match `^group:[A-Za-z0-9_-]+$`, otherwise **403**.
-3. Look up `team_members` where `{teamId, userId, status:'active'}` through the record room's tools API with `X-App-Action` (the same pattern as the scaffold's `getDocumentForAccess`). Not found → **403**.
+3. Look up `team_members` where `{teamId, userId, status:'active'}` with `lookupMembership`, using the action tools (`createActionTools`, exported from `action-routes.ts`). Not found → **403**. The lookup fails → **503** (fail closed; the client reconnects).
 4. Forward with `{ role: 'member' }`.
+
+A plain GET reaches the gate before any upgrade, so `api.spec.ts` and `collab.spec.ts` check the statuses with `request.get`.
 
 `lookupMembership(env, groupId, userId)` lives in `src/server/membership.ts` and is shared by actions and routes. The record route `/ws/:roomId` is unchanged; RBAC protects records.
 
@@ -310,7 +312,7 @@ No payments (see DECISIONS, Excluded features). Known gap: no per-group daily ca
 | 7 | `moveShape`/`resizeShape`/`updateShape` broadcast only to others | `/guides/canvas` | **VERIFIED** |
 | 8 | Shape mutations silently no-op when `canWrite` is false | `/guides/canvas`, `/sdk-reference/client/realtime` | **VERIFIED** |
 | 9 | Per-peer undo/redo and viewports | `/guides/canvas` | **VERIFIED** |
-| 10 | `viewports` excludes self | `/guides/canvas` says excluded; `/sdk-reference/client/realtime` says "including self" | **UNKNOWN** (docs disagree). Filter by `userId` either way |
+| 10 | `viewports` excludes self | `/guides/canvas` says excluded; `/sdk-reference/client/realtime` says "including self" | **VERIFIED from source** (M3): live updates exclude the sender, but full `CANVAS_SHAPES` syncs (an undo/redo of a move) send all viewports, own included. Filtered by `userId` |
 | 11 | Server can write canvas shapes (AI layout) | `/guides/canvas`, `/sdk-reference/worker/rooms` (no server API documented) | **UNKNOWN**: the client places shapes |
 | 12 | Presence via `usePresenceRoom(scopeId)` | `/guides/presence-and-cursors` | **VERIFIED**. Peers include `userEmail`, so the route is gated |
 | 13 | Presence route is safe by default | `realtime-routes.ts` (no gate) | **CONTRADICTED**: any signed-in or anonymous connection can join. Gated |
@@ -329,3 +331,6 @@ No payments (see DECISIONS, Excluded features). Known gap: no per-group daily ca
 | 26 | Multi-user testing | `/guides/testing` (`users(N)` fixture, `test accounts create`) | **VERIFIED**. No test accounts exist yet on this machine |
 | 27 | Secrets via `npx deepspace secrets`; `.dev.vars` is a cache | `/guides/secrets`; `.gitignore` | **VERIFIED**. The app needs no custom secrets |
 | 28 | Agent tools surface respects caller RBAC | `src/ai/tools.ts` header comment | **VERIFIED** (by scaffold comment only) |
+| 29 | Every `moveShape` is its own undo entry | `worker.js` CanvasRoom `CANVAS_MOVE` → `pushUndo` | **VERIFIED from source** (M3). Hence D25 |
+| 30 | The mover's own `shapes` reflects its `moveShape` | `index.js` `useCanvas` (no local apply); room broadcasts with the sender excluded | **CONTRADICTED** (M3): the mover keeps a local override (`lib/map-drag.ts`) |
+| 31 | Canvas undo stacks survive a reconnect | `worker.js` CanvasRoom `onDisconnect` deletes the user's stacks | **CONTRADICTED**: a refresh starts a fresh history (D27) |

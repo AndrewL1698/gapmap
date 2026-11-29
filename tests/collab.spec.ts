@@ -315,3 +315,104 @@ test('map: generate from a syllabus, live for members, refusals', async ({ users
   })
   expect(await again.json()).toEqual({ success: false, error: 'This group already has a map.' })
 })
+
+// ── M3: live canvas editing ─────────────────────────────────────────────────
+
+test('map editing: drag, rename, add, connect, delete, place, undo, viewports', async ({ users }) => {
+  // One real, owner-billed AI call (~10 s) to get a map to edit.
+  test.setTimeout(240_000)
+  const [alice, bob] = await users(['Alice', 'Bob'])
+  const runId = Date.now().toString(36)
+  const g = await createGroupVia(alice.page, `Edit ${runId}`)
+  await bob.page.goto(g.invitePath)
+  await expect(bob.page).toHaveURL(new RegExp(`/g/${g.groupId}$`), { timeout: 15_000 })
+
+  await alice.page.getByTestId('syllabus-input').fill(syllabusText)
+  await expect(alice.page.getByTestId('generate-button')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('generate-button').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect.poll(() => page.getByTestId('topic-node').count(), { timeout: 90_000 }).toBeGreaterThanOrEqual(8)
+    await expect(page.getByTestId('add-topic')).toBeEnabled({ timeout: 15_000 })
+  }
+  const node = (page: import('@playwright/test').Page, topicId: string) =>
+    page.locator(`[data-testid="topic-node"][data-topic-id="${topicId}"]`)
+  const topicIds = await alice.page
+    .getByTestId('topic-node')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-topic-id')!))
+  const [dragged, renamed, removed, target] = topicIds
+
+  // 1. Alice drags a node. Bob sees it move during the drag, not only at the end.
+  const startX = Number(await node(bob.page, dragged).getAttribute('data-x'))
+  const box = (await node(alice.page, dragged).boundingBox())!
+  await alice.page.mouse.move(box.x + 20, box.y + 20)
+  await alice.page.mouse.down()
+  await alice.page.mouse.move(box.x + 120, box.y + 70, { steps: 10 })
+  await expect
+    .poll(async () => Number(await node(bob.page, dragged).getAttribute('data-x')), { timeout: 5_000 })
+    .not.toBe(startX)
+  await alice.page.mouse.move(box.x + 170, box.y + 100, { steps: 5 })
+  await alice.page.mouse.up()
+  const finalX = Number(await node(alice.page, dragged).getAttribute('data-x'))
+  const finalY = Number(await node(alice.page, dragged).getAttribute('data-y'))
+  expect(finalX).toBe(startX + 150)
+  await expect(node(bob.page, dragged)).toHaveAttribute('data-x', String(finalX), { timeout: 10_000 })
+  await expect(node(bob.page, dragged)).toHaveAttribute('data-y', String(finalY))
+
+  // 2. Bob renames a node. Alice sees the new title.
+  const newTitle = `Renamed ${runId}`
+  await node(bob.page, renamed).dblclick()
+  await bob.page.getByTestId('rename-input').fill(newTitle)
+  await bob.page.getByTestId('rename-input').press('Enter')
+  await expect(node(alice.page, renamed).getByTestId('topic-title')).toHaveText(newTitle, { timeout: 10_000 })
+
+  // 3. Alice adds a node and connects it to an existing one. Bob sees both.
+  const addedTitle = `Added ${runId}`
+  const nodesBefore = await bob.page.getByTestId('topic-node').count()
+  await alice.page.getByTestId('add-topic').click()
+  await alice.page.getByTestId('rename-input').fill(addedTitle)
+  await alice.page.getByTestId('rename-input').press('Enter')
+  const added = alice.page.getByTestId('topic-node').filter({ hasText: addedTitle })
+  await expect(added).toHaveCount(1, { timeout: 10_000 })
+  const addedId = (await added.getAttribute('data-topic-id'))!
+  await expect(bob.page.getByTestId('topic-node')).toHaveCount(nodesBefore + 1, { timeout: 10_000 })
+  await expect(node(bob.page, addedId).getByTestId('topic-title')).toHaveText(addedTitle, { timeout: 10_000 })
+
+  await added.click()
+  await alice.page.getByTestId('connect-kind-related').click()
+  await alice.page.getByTestId('connect-topic').click()
+  await node(alice.page, target).click()
+  const newEdge = (page: import('@playwright/test').Page) =>
+    page.locator(`[data-testid="map-edge"][data-from="${addedId}"][data-to="${target}"]`)
+  await expect(newEdge(alice.page)).toHaveCount(1, { timeout: 10_000 })
+  await expect(newEdge(bob.page)).toHaveCount(1, { timeout: 10_000 })
+
+  // 4. Bob deletes a node. It shows in Unplaced for both. Alice places it back.
+  const unplaced = (page: import('@playwright/test').Page) =>
+    page.locator(`[data-testid="unplaced-topic"][data-topic-id="${removed}"]`)
+  await node(bob.page, removed).click()
+  await bob.page.getByTestId('delete-selection').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(node(page, removed)).toHaveCount(0, { timeout: 10_000 })
+    await expect(unplaced(page)).toHaveCount(1, { timeout: 10_000 })
+  }
+  await unplaced(alice.page).getByTestId('place-topic').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(node(page, removed)).toHaveCount(1, { timeout: 10_000 })
+    await expect(unplaced(page)).toHaveCount(0)
+  }
+
+  // 5. Alice presses undo: only her last change (the placement) reverts.
+  // Bob's rename stays, and Alice's earlier drag is untouched.
+  await alice.page.getByTestId('undo').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(unplaced(page)).toHaveCount(1, { timeout: 10_000 })
+    await expect(node(page, renamed).getByTestId('topic-title')).toHaveText(newTitle)
+    await expect(node(page, dragged)).toHaveAttribute('data-x', String(finalX))
+  }
+
+  // 6. Alice scrolls the map. Bob sees her viewport rectangle move.
+  await alice.page.getByTestId('map-canvas').evaluate((el) => el.scrollTo({ top: 150 }))
+  const aliceViewport = bob.page.getByTestId('peer-viewport')
+  await expect(aliceViewport).toHaveCount(1, { timeout: 10_000 })
+  await expect.poll(() => aliceViewport.evaluate((el) => (el as HTMLElement).style.top), { timeout: 10_000 }).toBe('150px')
+})

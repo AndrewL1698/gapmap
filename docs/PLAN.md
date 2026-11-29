@@ -62,7 +62,7 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 ## M3: Live canvas editing with locked-down room access (timebox: 20:30 to 21:30)
 **Build:**
 - `requireGroupMember` on `/ws/canvas/:docId` and `/ws/presence/:scopeId`.
-- Drag with local optimistic state and per-frame `moveShape`.
+- Drag with local optimistic state, a live presence preview, and one `moveShape` on drop (D25).
 - Add, rename, delete (with the Unplaced tray), connect, undo/redo.
 - Controls disabled until `canWrite`.
 - Peer viewport rectangles.
@@ -81,7 +81,7 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - [ ] B deletes a node. It shows up in Unplaced for both. A places it back.
 - [ ] A presses undo. Only A's last change reverts.
 - [ ] A pans. B sees A's viewport rectangle move (cut item 1 if short on time).
-- [ ] C (non-member) loads `/g/<id>`. The canvas fails to connect (403 in the Network tab) and C sees no shapes.
+- [ ] C (non-member) loads `/g/<id>` and sees "not a member". The UI never opens the canvas socket for a non-member, so the 403 is shown by `collab.spec.ts` "rooms: …" instead. To check by hand: `curl -s -o /dev/null -w '%{http_code}' https://<app>/ws/canvas/group:x` returns 401.
 
 ## M4: Confidence ratings, node colors, weakest-topics sidebar (timebox: 21:30 to 22:00)
 **Build:**

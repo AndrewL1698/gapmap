@@ -99,6 +99,19 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** rely on the 0-topics check alone; a separate locks collection; a JobRoom.
 - **Why:** the 0-topics check can't stop two members who click Generate within the same ~10 s model call. Both would pass, which means a duplicate map and a double owner-billed call. `generateMap` refuses while the lock is under 3 minutes old, sets it before the AI call, re-checks for 0 topics before writing, and clears it in a `finally`. A lock older than 3 minutes counts as stale, so a crashed call can't block the group for good. Because every member's `groups` row updates live, the same column lets other members see "A member is generating the map…" for free. The check-then-set isn't atomic (there's no compare-and-set in the action tools), but the window is two record-room round trips instead of a whole model call. The owner's `groups` update is narrowed to `writableFields: ['name']` so a client can't touch the lock.
 
+## D25: Drag previews travel over presence; the canvas gets one `moveShape` per drag
+- **Alternatives:** `moveShape` on every animation frame (ARCHITECTURE §4 as first written); throttled `moveShape`.
+- **Why:** the CanvasRoom pushes an undo entry for **every** `moveShape` (`worker.js` `CANVAS_MOVE` → `pushUndo`), so per-frame moves would make one drag cost about 60 undo presses. While a member drags, `usePresenceRoom('group:<id>')` carries `state.drag = {shapeId,x,y}`; peers draw it over the stored position, and it disappears with the peer if they leave mid-drag. On pointer-up the client sends one `moveShape` and clears `drag`. The presence room had to be gated now anyway, and M5 reuses it.
+- **Related SDK fact:** the room broadcasts a move to the *other* peers only, and `useCanvas` doesn't apply it locally, so the mover's own `shapes` never shows its move. `lib/map-drag.ts` keeps a local override per moved node. It is dropped when the stored position leaves the base it was recorded against (a peer moved the node) or on a full `CANVAS_SHAPES` resync (connect, undo/redo of a move), which `isFullResync` detects because the hook replaces every shape object then.
+
+## D26: Deleting a node keeps its edges, hidden (supersedes part of ARCHITECTURE §4)
+- **Alternatives:** delete the node's edges along with it (§4 as first written).
+- **Why:** one `deleteShape` is one undo step, so undo brings back the node *with* its connections. Edges are already drawn only when both ends are drawn (`renderableMap`), so hidden edges cost nothing, and they come back when the topic is placed again. *Delete for good* removes the edges touching the topic and strips its id from assessments.
+
+## D27: Undo/redo covers map layout only, per connection
+- **Alternatives:** a client-side undo stack that also covers renames and record deletes.
+- **Why:** the CanvasRoom's per-peer stacks are the documented primitive and already satisfy "undo only reverts my own edits". They cover moving, adding, placing, deleting and connecting. Renames and *Delete for good* are record writes, so undo doesn't touch them (consistent with D13), and the toolbar tooltip says so. The server drops a peer's stack on disconnect, so a refresh or reconnect starts a fresh history. Known gap.
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|
