@@ -166,3 +166,15 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 
 **What you should verify by hand:**
 - [ ] PLAN M2 two-browser checklist on the live URL. If generation fails there, send me the error text. The subrequest limit is the first suspect.
+
+## 2026-11-28 21:11 — M2 verified live
+
+**What I did:**
+- You ran the PLAN M2 two-browser checklist on https://gapmap-andrewl.app.space and it passed, steps 1 to 4. I ticked those boxes in `docs/PLAN.md`.
+- Generation works in production. This settles the open assumption from the M2 entry: about 40 record writes per `generateMap` fits within the platform's per-request limit.
+
+**Still open (not blocking M3):**
+- [ ] Failure path by hand: in dev, set an invalid `MODEL_ID` and check for the inline error and Retry. So far only the unit tests cover it.
+- [ ] Optional: run `npx deepspace test run all` once with your dev server stopped.
+
+**M2 done.** Next is M3 (live canvas editing and room gating), in a new session.

@@ -54,10 +54,10 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - A non-member calling `generateMap` with a known `groupId` is refused.
 
 **Two-browser checklist:**
-- [ ] A pastes the syllabus and clicks Generate. A sees progress, then the map.
-- [ ] B (already on the group page) sees the topics and assessments appear without a refresh, and the nodes appear on the canvas.
-- [ ] B edits an assessment date. A sees the change live.
-- [ ] The Generate panel is gone for both once topics exist.
+- [x] A pastes the syllabus and clicks Generate. A sees progress, then the map.
+- [x] B (already on the group page) sees the topics and assessments appear without a refresh, and the nodes appear on the canvas.
+- [x] B edits an assessment date. A sees the change live.
+- [x] The Generate panel is gone for both once topics exist.
 
 ## M3: Live canvas editing with locked-down room access (timebox: 20:30 to 21:30)
 **Build:**
