@@ -1,7 +1,8 @@
 /**
  * Results (SPEC F5.5): per-topic pre vs post accuracy for the group and for
  * me, computed from `questions.correctIndex` (`resultsRows`), then each
- * question with its answer and explanation.
+ * question with its answer and explanation. Between them, the stretch-1
+ * panel that updates my ratings from my post-test (D35).
  */
 
 import { useMemo } from 'react'
@@ -10,16 +11,20 @@ import { resultsRows } from '@/lib/session'
 import type { Answer } from '../../schemas/answers-schema'
 import type { Question } from '../../schemas/questions-schema'
 import { formatAccuracy } from './format'
+import { UpdateRatingsPanel } from './UpdateRatingsPanel'
 
 interface ResultsTableProps {
+  groupId: string
   me: string
   questions: RecordData<Question>[]
   answers: RecordData<Answer>[]
   topicOrder: string[]
   topicTitle: (topicId: string) => string
+  /** Topics that still exist in the group (for the rating update, D35). */
+  topicIds: ReadonlySet<string>
 }
 
-export function ResultsTable({ me, questions, answers, topicOrder, topicTitle }: ResultsTableProps) {
+export function ResultsTable({ groupId, me, questions, answers, topicOrder, topicTitle, topicIds }: ResultsTableProps) {
   const rows = useMemo(() => resultsRows(questions, answers, me, topicOrder), [questions, answers, me, topicOrder])
   const myChoice = useMemo(() => {
     const m = new Map<string, number>()
@@ -90,6 +95,17 @@ export function ResultsTable({ me, questions, answers, topicOrder, topicTitle }:
           </div>
         )}
       </section>
+
+      {rows.length > 0 && (
+        <UpdateRatingsPanel
+          groupId={groupId}
+          me={me}
+          questions={questions}
+          answers={answers}
+          topicIds={topicIds}
+          topicTitle={topicTitle}
+        />
+      )}
 
       {review.length > 0 && (
         <details className="rounded-lg border border-border bg-card p-5">

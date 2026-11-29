@@ -66,6 +66,7 @@ export function SessionRoom({ sessionId, session }: SessionRoomProps) {
 
   const topicTitles = useMemo(() => new Map(topicRecords.map((r) => [r.recordId, r.data.title])), [topicRecords])
   const topicTitle = (topicId: string) => topicTitles.get(topicId) ?? 'Removed topic'
+  const liveTopicIds = useMemo(() => new Set(topicTitles.keys()), [topicTitles])
   const memberNames = useMemo(
     () => new Map(memberRecords.map((m) => [m.data.userId, m.data.name || 'Member'])),
     [memberRecords],
@@ -270,11 +271,13 @@ export function SessionRoom({ sessionId, session }: SessionRoomProps) {
         ))}
       {session.phase === 'results' && (
         <ResultsTable
+          groupId={groupId}
           me={me}
           questions={questionRecords}
           answers={answerRecords}
           topicOrder={topicOrder}
           topicTitle={topicTitle}
+          topicIds={liveTopicIds}
         />
       )}
     </div>
