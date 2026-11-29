@@ -423,4 +423,8 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Commands run:** `npx playwright screenshot` against the live landing page. Docs only, no code change, no deploy needed. Owner-billed AI calls: 0.
 
 **What you should verify by hand:**
-- [ ] Save `docs/screenshots/map.png` and `docs/screenshots/results.png`, then remove the comment markers in the README.
+- [x] Save `docs/screenshots/map.png` and `docs/screenshots/results.png`, then remove the comment markers in the README. (You saved them at 23:31. I checked them for personal details: none, only the test name "Alice". The README block is live.)
+
+## 2026-11-28 23:34 ET: follow-up PR for stretch 1 and the README
+
+PR #3 was merged at 23:05, before the stretch 1 and README commits landed on `m6-polish`. Opened a new PR to `main` with those commits plus your screenshots. You confirmed the README's "What I verified/changed" draft. The live deploy already runs stretch 1 (`8af7cd9`); the later commits are docs only.

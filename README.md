@@ -6,13 +6,9 @@
 
 ![GapMap landing page](docs/screenshots/landing.png)
 
-<!-- SCREENSHOTS: save these two files, then delete the comment markers around the block below.
-     docs/screenshots/map.png      → a group page with the colored map and the Weakest topics sidebar
-     docs/screenshots/results.png  → a session's Results screen with the "Update my confidence" panel
 | The shared map, colored by group confidence | Results, with "Update my confidence from my post-test" |
 |---|---|
 | ![Map](docs/screenshots/map.png) | ![Results](docs/screenshots/results.png) |
--->
 
 ## What it is
 A study group pastes in its course syllabus. GapMap turns it into a **shared, live concept map** of the course topics plus a list of upcoming assessments. Every member rates their confidence on each topic, and the map colors itself by the group's average, so the group can *see* its gaps. A host then runs a **live study session** aimed at those gaps: a short pre-test, an AI outline weighted toward what people actually got wrong, host-paced study blocks, a post-test, and a before/after results view.
