@@ -305,3 +305,12 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **What you should verify by hand:**
 - [ ] PLAN M4 two-browser checklist on `http://localhost:5173`.
 - [ ] Then: push `m4-confidence` and open the PR to `main` (only when you ask).
+
+## 2026-11-28 22:30 ET: M4, manual check and PR
+
+**What I did:**
+- You ran the PLAN M4 two-browser checklist on localhost, and it passed. I ticked the boxes in PLAN.
+- Pushed `m4-confidence` to `origin` (GitHub) and opened a PR to `main`. No DeepSpace push or deploy.
+
+**What you should verify by hand:**
+- [ ] Review and merge the PR, then decide when to deploy (`npx deepspace deploy` needs your OK).
