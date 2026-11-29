@@ -223,6 +223,32 @@ test('groups: a bad invite code shows an error, not a spinner', async ({ users }
   await expect(bob.page.getByTestId('join-error')).toContainText('not valid')
 })
 
+test('rooms: canvas and presence admit only group members', async ({ users, request }) => {
+  test.setTimeout(90_000)
+  const [alice, bob] = await users(['Alice', 'Bob'])
+  const runId = Date.now().toString(36)
+  const aliceBearer = captureBearer(alice.page)
+  const own = await createGroupVia(alice.page, `Rooms ${runId}`)
+  const bobs = await createGroupVia(bob.page, `Bob rooms ${runId}`)
+  const token = aliceBearer().slice('Bearer '.length)
+
+  const status = async (room: string) =>
+    (await request.get(`/ws/${room}?token=${encodeURIComponent(token)}`)).status()
+  for (const kind of ['canvas', 'presence']) {
+    // A non-member who knows the groupId is refused.
+    expect(await status(`${kind}/group:${bobs.groupId}`)).toBe(403)
+    // Only `group:<id>` room ids are allowed.
+    expect(await status(`${kind}/${own.groupId}`)).toBe(403)
+    expect(await status(`${kind}/anything`)).toBe(403)
+    // A member gets past the gate (the room itself then wants an upgrade).
+    expect([401, 403, 503]).not.toContain(await status(`${kind}/group:${own.groupId}`))
+  }
+  // The member's canvas still connects and becomes writable through the gate:
+  // Generate only enables once `canWrite` is true.
+  await alice.page.getByTestId('syllabus-input').fill(syllabusText)
+  await expect(alice.page.getByTestId('generate-button')).toBeEnabled({ timeout: 15_000 })
+})
+
 // ── M2: syllabus → AI → topics + assessments → nodes ───────────────────────
 
 const syllabusText = readFileSync(new URL('./fixtures/syllabus.txt', import.meta.url), 'utf8')

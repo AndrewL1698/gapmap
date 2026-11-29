@@ -11,6 +11,8 @@ import type { Context, Hono } from 'hono'
 import { authenticatedRoomRequest, resolveAppRole, verifyJwt } from 'deepspace/worker'
 import type { JwtVerifierConfig, VerifyResult } from 'deepspace/worker'
 import type { AppContext, Env } from '../../worker.js'
+import { createActionTools } from './action-routes.js'
+import { lookupMembership } from './membership.js'
 
 function jwtConfig(env: Env): JwtVerifierConfig {
   return { publicKey: env.AUTH_JWT_PUBLIC_KEY, issuer: env.AUTH_JWT_ISSUER }
@@ -40,6 +42,38 @@ function wsRoute(
     const namespace = doNamespace(c.env)
     const stub = namespace.get(namespace.idFromName(id))
     return stub.fetch(roomRequest)
+  }
+}
+
+/** A group room id: `group:<groupId>` (ARCHITECTURE §4, §5.1). */
+const GROUP_ROOM_ID = /^group:([A-Za-z0-9_-]+)$/
+
+/**
+ * Canvas and presence rooms belong to one group each and admit only its
+ * active members (DECISIONS D12, ARCHITECTURE §5.1). No or a bad token → 401;
+ * not a `group:` id or not a member → 403; a failed lookup → 503 (fail
+ * closed, the client reconnects). Members are forwarded as `member`.
+ */
+function groupRoomRoute(doNamespace: (env: Env) => DurableObjectNamespace) {
+  return async (c: Context<AppContext>) => {
+    const id = c.req.param('docId') ?? c.req.param('scopeId') ?? ''
+    const token = new URL(c.req.url).searchParams.get('token')
+    const auth = token ? (await verifyJwt(jwtConfig(c.env), token)).result : null
+    if (!auth) return new Response('Unauthorized', { status: 401 })
+
+    const groupId = GROUP_ROOM_ID.exec(id)?.[1]
+    if (!groupId) return new Response('Forbidden', { status: 403 })
+    try {
+      const tools = createActionTools(c.env, auth.userId, '')
+      const membership = await lookupMembership(tools, groupId, auth.userId)
+      if (!membership) return new Response('Forbidden', { status: 403 })
+    } catch {
+      return new Response('Service unavailable', { status: 503 })
+    }
+
+    const roomRequest = authenticatedRoomRequest(c.req.raw, auth, { role: 'member' })
+    const namespace = doNamespace(c.env)
+    return namespace.get(namespace.idFromName(id)).fetch(roomRequest)
   }
 }
 
@@ -142,18 +176,9 @@ export function registerRealtimeRoutes(app: Hono<AppContext>): void {
     return stub.fetch(roomRequest)
   })
 
-  app.get(
-    '/ws/canvas/:docId',
-    wsRoute(
-      (env) => env.CANVAS_ROOMS,
-      async (auth, env) => ({ role: await resolveAppRole(env, auth.userId) }),
-    ),
-  )
+  app.get('/ws/canvas/:docId', groupRoomRoute((env) => env.CANVAS_ROOMS))
 
-  app.get(
-    '/ws/presence/:scopeId',
-    wsRoute((env) => env.PRESENCE_ROOMS),
-  )
+  app.get('/ws/presence/:scopeId', groupRoomRoute((env) => env.PRESENCE_ROOMS))
 
   app.get(
     '/ws/cron/:roomId',

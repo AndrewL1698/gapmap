@@ -3,8 +3,8 @@
  *
  * Server actions run RBAC-off (see action-routes.ts), so the record room will
  * not stop an action from touching another group's rows. Every action that
- * takes a `groupId` must call `requireMember` first. M3's WebSocket route
- * gating will reuse `lookupMembership` too.
+ * takes a `groupId` must call `requireMember` first. The canvas and presence
+ * WebSocket gate (`realtime-routes.ts`) uses `lookupMembership` too.
  */
 
 import type { ActionResult, ActionTools } from 'deepspace/worker'

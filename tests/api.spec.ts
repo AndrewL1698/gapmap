@@ -22,4 +22,13 @@ test.describe('API tests', () => {
       expect(res.status()).toBe(401)
     })
   }
+
+  // ARCHITECTURE §5.1: group rooms need a signed-in member. A plain GET hits
+  // the worker's gate before any WebSocket upgrade, so the status is visible.
+  for (const path of ['/ws/canvas/group:abc', '/ws/presence/group:abc']) {
+    test(`${path} returns 401 without a token`, async ({ request }) => {
+      expect((await request.get(path)).status()).toBe(401)
+      expect((await request.get(`${path}?token=not-a-jwt`)).status()).toBe(401)
+    })
+  }
 })
