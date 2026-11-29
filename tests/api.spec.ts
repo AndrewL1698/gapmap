@@ -15,4 +15,11 @@ test.describe('API tests', () => {
     await page.waitForSelector('[data-testid="app-navigation"]', { timeout: 15000 })
     // If the app loaded and connected, the WS endpoint works
   })
+
+  for (const name of ['createGroup', 'joinGroup']) {
+    test(`action ${name} returns 401 without a token`, async ({ request }) => {
+      const res = await request.post(`/api/actions/${name}`, { data: {} })
+      expect(res.status()).toBe(401)
+    })
+  }
 })

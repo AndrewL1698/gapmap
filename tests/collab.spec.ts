@@ -131,3 +131,92 @@ test('API status page shows local retry after first-load API failure', async ({ 
   await expect.poll(() => requestCount).toBeGreaterThan(requestsAfterFailure)
   expect(user.page.url()).toBe(urlAfterFailure)
 })
+
+// ── M1: groups, invite links, membership-scoped permissions ─────────────────
+
+/**
+ * Every text frame the server sends this page over any WebSocket. The records
+ * socket speaks JSON, so "the group's name/invite code never appears in a
+ * received frame" is a direct check that the server sent no group rows,
+ * not just that the UI hid them.
+ */
+function recordReceivedFrames(page: import('@playwright/test').Page): string[] {
+  const frames: string[] = []
+  page.on('websocket', (ws) => {
+    ws.on('framereceived', (f) => frames.push(typeof f.payload === 'string' ? f.payload : f.payload.toString('utf8')))
+  })
+  return frames
+}
+
+async function createGroupVia(page: import('@playwright/test').Page, name: string) {
+  await page.goto('/groups')
+  await page.getByTestId('group-name-input').fill(name)
+  await page.getByTestId('create-group-button').click()
+  await expect(page).toHaveURL(/\/g\/[A-Za-z0-9_-]+$/, { timeout: 15_000 })
+  await expect(page.getByTestId('group-title')).toHaveText(name, { timeout: 15_000 })
+  const groupId = new URL(page.url()).pathname.split('/').pop()!
+  const inviteUrl = await page.getByTestId('invite-link').inputValue()
+  const invitePath = new URL(inviteUrl).pathname
+  expect(invitePath).toMatch(/^\/join\/[A-Za-z0-9]{12}$/)
+  return { groupId, invitePath, inviteCode: invitePath.split('/').pop()! }
+}
+
+test('groups: create, join via invite link, non-members see nothing', async ({ users }) => {
+  test.setTimeout(120_000)
+  const [alice, bob] = await users(['Alice', 'Bob'])
+  // Local data persists between runs, so names must be unique per run.
+  const runId = Date.now().toString(36)
+  const groupName = `Calc II ${runId}`
+
+  // State 1: Alice creates a group and sees her invite link.
+  const g = await createGroupVia(alice.page, groupName)
+  await expect(alice.page.getByTestId('member-row')).toHaveCount(1, { timeout: 15_000 })
+
+  // State 2: Bob is signed in but not a member. Deep link and list both show
+  // nothing, and no frame the server sent him mentions the group.
+  const bobFrames = recordReceivedFrames(bob.page)
+  await bob.page.goto(`/g/${g.groupId}`)
+  await expect(bob.page.getByTestId('not-a-member')).toBeVisible({ timeout: 15_000 })
+  await bob.page.goto('/groups')
+  await expect(bob.page.getByTestId('create-group-button')).toBeVisible({ timeout: 15_000 })
+  await expect(bob.page.getByText('Loading groups…')).toHaveCount(0, { timeout: 15_000 })
+  await expect(bob.page.getByTestId('group-list-item').filter({ hasText: groupName })).toHaveCount(0)
+  expect(bobFrames.length, 'Bob should have received socket frames').toBeGreaterThan(0)
+  expect(bobFrames.filter((f) => f.includes(groupName) || f.includes(g.inviteCode))).toEqual([])
+
+  // State 3: Bob joins via the invite link and lands in the group.
+  await bob.page.goto(g.invitePath)
+  await expect(bob.page).toHaveURL(new RegExp(`/g/${g.groupId}$`), { timeout: 15_000 })
+  await expect(bob.page.getByTestId('group-title')).toHaveText(groupName, { timeout: 15_000 })
+  await expect(bob.page.getByTestId('member-row')).toHaveCount(2, { timeout: 15_000 })
+  // Alice's open page gets Bob's membership row live, without a reload.
+  await expect(alice.page.getByTestId('member-row')).toHaveCount(2, { timeout: 15_000 })
+  // Membership survives a refresh, and opening the link again is a no-op.
+  await bob.page.reload()
+  await expect(bob.page.getByTestId('group-title')).toHaveText(groupName, { timeout: 15_000 })
+  await bob.page.goto(g.invitePath)
+  await expect(bob.page).toHaveURL(new RegExp(`/g/${g.groupId}$`), { timeout: 15_000 })
+  await expect(bob.page.getByTestId('member-row')).toHaveCount(2, { timeout: 15_000 })
+
+  // State 4: a non-member after the join. Bob creates a group of his own;
+  // Alice (a member of other groups) can't see it.
+  const bobGroupName = `Bob only ${runId}`
+  const bg = await createGroupVia(bob.page, bobGroupName)
+  const aliceFrames = recordReceivedFrames(alice.page)
+  await alice.page.goto(`/g/${bg.groupId}`)
+  await expect(alice.page.getByTestId('not-a-member')).toBeVisible({ timeout: 15_000 })
+  await alice.page.goto('/groups')
+  await expect(alice.page.getByTestId('group-list-item').filter({ hasText: groupName })).toHaveCount(1, {
+    timeout: 15_000,
+  })
+  await expect(alice.page.getByTestId('group-list-item').filter({ hasText: bobGroupName })).toHaveCount(0)
+  expect(aliceFrames.length, 'Alice should have received socket frames').toBeGreaterThan(0)
+  expect(aliceFrames.filter((f) => f.includes(bobGroupName) || f.includes(bg.inviteCode))).toEqual([])
+})
+
+test('groups: a bad invite code shows an error, not a spinner', async ({ users }) => {
+  const [bob] = await users(['Bob'])
+  await bob.page.goto('/join/AAAAAAAAAAAA')
+  await expect(bob.page.getByTestId('join-error')).toBeVisible({ timeout: 15_000 })
+  await expect(bob.page.getByTestId('join-error')).toContainText('not valid')
+})
