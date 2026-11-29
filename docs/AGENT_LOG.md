@@ -150,3 +150,19 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - [ ] PLAN M2 two-browser checklist (local or live after deploy).
 - [ ] Failure path: in dev, temporarily set `MODEL_ID` in `src/ai/generate.ts` to an invalid id. Generate should show progress, then the inline error and Retry (after two attempts), never a stuck spinner. Then revert. Covered by unit tests only (`generate.test.ts`, `map.test.ts`).
 - [ ] Optional: stop your dev server and run `npx deepspace test run all` once, so the official runner also passes.
+
+## 2026-11-28 20:58 — M2 deploy
+
+**What I did:**
+- Deleted the temporary `tests/local.config.ts`, then ran `npx deepspace deploy` with your approval. The working tree of `main` was clean at `8b24c11`.
+- Live at https://gapmap-andrewl.app.space.
+
+**Commands run:**
+- `npx deepspace deploy`: success.
+- Smoke check: `GET /` returned 200. `POST /api/actions/generateMap` with no auth returned 401.
+
+**Not yet verified on the live site:**
+- A real `generateMap` (the subrequest count and latency in production). I didn't spend an owner-billed AI call on this; your two-browser run covers it.
+
+**What you should verify by hand:**
+- [ ] PLAN M2 two-browser checklist on the live URL. If generation fails there, send me the error text. The subrequest limit is the first suspect.
