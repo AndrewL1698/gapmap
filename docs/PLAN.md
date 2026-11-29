@@ -102,11 +102,12 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - [x] A refreshes. A's rating is still there, and B's rating didn't overwrite A's.
 
 ## M5: Sessions (timebox: 22:00 to 23:15)
-**Build:**
-- Schemas `sessions`, `questions`, `answers`.
-- Actions `createSession`, `startPreTest`, `startStudy`.
-- Lobby with `usePresenceRoom('group:<id>')`.
-- Test UI, study view (current block + countdown from `blockStartedAt`), host controls, results table.
+**Build:** (done 22:40 on `m5-sessions`, built by three parallel subagents against a contract commit; see AGENT_LOG)
+- [x] Schemas `sessions`, `questions`, `answers`.
+- [x] Actions `createSession`, `startPreTest`, `startStudy`.
+- [x] Lobby with `usePresenceRoom('group:<id>')`.
+- [x] Test UI, study view (current block + countdown from `blockStartedAt`), host controls, results table. Route `/s/:sessionId` (D31).
+- [x] AI models from the SDK catalog by tier; questions on Haiku 5.5 (D30).
 
 **Acceptance:**
 - Only the host sees and can use the phase controls. A non-host `put` on the session is refused.
@@ -116,14 +117,29 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - Results show per-topic pre vs post accuracy for the group and for me.
 
 **Two-browser checklist:**
-- [ ] A starts a session (assessment, 30 min). B sees the lobby and both appear as present.
-- [ ] A starts the pre-test. Both get questions. Each answers.
-- [ ] A starts study. Both see the same outline. The weakest topic is first and longest.
-- [ ] A advances a block. B's view follows. B refreshes mid-block and the remaining time is correct.
-- [ ] B (not host) has no phase controls.
-- [ ] Post-test, then results. Pre and post numbers are plausible for both, and "me" differs per browser.
+- [x] A starts a session (assessment, 30 min). B sees the lobby and both appear as present.
+- [x] A starts the pre-test. Both get questions. Each answers.
+- [x] A starts study. Both see the same outline. The weakest topic is first and longest.
+- [x] A advances a block. B's view follows. B refreshes mid-block and the remaining time is correct.
+- [x] B (not host) has no phase controls.
+- [x] Post-test, then results. Pre and post numbers are plausible for both, and "me" differs per browser.
+- Checked on live 2026-11-28 ~22:55 by you (all pass). Finding: an answer can't be changed after clicking. That is by design (D33); the UI now says so.
 
 ## M6: Polish, empty/error states, README writeup (timebox: 23:15 to 23:50)
+Start only after M5 is merged, because the polish touches files M5 also changes.
+
+**Identity pass first (≤15 min, in this order).** Keep the DeepSpace slate theme. The app looks generic because of leftover scaffold text, not because of its colors. No new theme, no custom fonts, and no restyling of `src/components/ui/`.
+1. **App name (most important).** Set `APP_NAME` in `src/constants.ts` to `GapMap`. It's currently `gapmap-andrewl`, which shows in the nav, on `/home` and on the landing page. Then check that page titles and SEO (`src/seo.ts`, `Seo.tsx`) say "GapMap". Leave the app id, worker name and `*.app.space` URL unchanged, because those are deployment identity.
+2. **Landing page** (`src/pages/index.tsx`): replace "A DeepSpace app with a static front door…" with the SPEC pitch:
+   - a one-line headline;
+   - the three steps: paste a syllabus → rate your confidence → run a study session;
+   - a "Get started" link.
+
+   Keep it static, with no auth call and no socket. `smoke.spec.ts` checks this.
+3. **`/home`** (`src/pages/(app)/home.tsx`): remove the "This is a placeholder page…" text. Either redirect to `/groups` or show a short welcome that links there.
+4. **Signature color:** a small red/yellow/green mark next to "GapMap" in the nav, and the same three colors in the landing page's steps. Reuse `SWATCH` from `src/components/map/confidence-styles.ts`.
+
+**Then:**
 - Empty states: no groups, no topics, no assessments, nothing rated, no sessions.
 - Every AI path has an error state. There are no dead spinners.
 - README filled in: features used, cuts, main tradeoff, agent vs. human verification, known gaps.

@@ -1,8 +1,7 @@
 /**
  * /g/:groupId — the group page: the map (or the syllabus panel while there
- * are no topics) with a sidebar for weakest topics, assessments, the invite
- * link and members.
- * Sessions arrive in M5.
+ * are no topics) with a sidebar for weakest topics, study sessions (start
+ * one, or open a member's lobby), assessments, the invite link and members.
  *
  * Access: both queries go through the record room's `'team'` read rule, so a
  * non-member gets zero rows (the server sends nothing). "Not a member" and
@@ -18,6 +17,7 @@ import type { TeamMember } from '../../../../schemas/team-members-schema'
 import { GroupMap } from '@/components/map/GroupMap'
 import { AssessmentsPanel } from '@/components/map/AssessmentsPanel'
 import { WeakestTopicsPanel } from '@/components/map/WeakestTopicsPanel'
+import { GroupSessionsPanel } from '@/components/session/GroupSessionsPanel'
 
 export default function GroupPage() {
   const { groupId = '' } = useParams<{ groupId: string }>()
@@ -51,6 +51,7 @@ export default function GroupPage() {
         </main>
         <aside className="flex flex-col gap-6">
           <WeakestTopicsPanel groupId={group.groupId} />
+          <GroupSessionsPanel groupId={group.groupId} />
           <AssessmentsPanel groupId={group.groupId} />
           <InviteLink inviteCode={group.inviteCode} />
           <MemberList groupId={group.groupId} />
