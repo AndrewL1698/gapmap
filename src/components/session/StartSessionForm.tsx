@@ -57,6 +57,13 @@ export function StartSessionForm({ groupId }: { groupId: string }) {
   }
 
   if (status === 'loading') return <p className="text-sm text-muted-foreground">Loading assessments…</p>
+  if (status === 'error') {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        Could not load assessments. Refresh to try again.
+      </p>
+    )
+  }
   if (options.length === 0) {
     return (
       <p data-testid="start-session-empty" className="text-sm text-muted-foreground">

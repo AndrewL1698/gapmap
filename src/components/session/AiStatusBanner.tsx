@@ -56,7 +56,11 @@ export function AiStatusBanner({ phase, aiStatus, aiError, isHost, pending, call
           Retry
         </Button>
       ) : (
-        aiStatus === 'failed' && <span className="text-muted-foreground">The host can retry.</span>
+        aiStatus === 'failed' && (
+          <span data-testid="ai-waiting-host" className="shrink-0 text-muted-foreground">
+            Waiting for the host to retry.
+          </span>
+        )
       )}
     </div>
   )

@@ -51,7 +51,9 @@ export function SessionRoom({ sessionId, session }: SessionRoomProps) {
   const { records: topicRecords } = useQuery<Topic>('topics', { where: { groupId } })
   const { records: memberRecords } = useQuery<TeamMember>('team_members', { where: { teamId: groupId, status: 'active' } })
   const { records: assessmentRecords } = useQuery<Assessment>('assessments', { where: { groupId } })
-  const { records: questionRecords } = useQuery<Question>('questions', { where: { sessionId } })
+  const { records: questionRecords, status: questionsStatus } = useQuery<Question>('questions', {
+    where: { sessionId },
+  })
   const { records: answerRecords } = useQuery<Answer>('answers', { where: { sessionId } })
   const sessionMutations = useMutations<Session>('sessions')
   const presence = usePresenceRoom(`group:${groupId}`)
@@ -239,6 +241,7 @@ export function SessionRoom({ sessionId, session }: SessionRoomProps) {
           sessionId={sessionId}
           me={me}
           questions={questionsFor(session.phase === 'pretest' ? 'pre' : 'post')}
+          questionsStatus={questionsStatus}
           answers={answerRecords}
           memberIds={memberIds}
           topicTitle={topicTitle}

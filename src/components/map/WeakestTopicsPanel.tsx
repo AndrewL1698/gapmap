@@ -46,6 +46,11 @@ export function WeakestTopicsPanel({ groupId }: { groupId: string }) {
       <p className="mt-1 text-sm text-muted-foreground">Group confidence, lowest first. Your rating is on the right.</p>
 
       {status === 'loading' && <p className="mt-3 text-sm text-muted-foreground">Loading topics…</p>}
+      {status === 'error' && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          Could not load topics.
+        </p>
+      )}
       {status === 'ready' && topics.size === 0 && (
         <p data-testid="weakest-empty" className="mt-3 text-sm text-muted-foreground">
           Rate topics once the map exists.
