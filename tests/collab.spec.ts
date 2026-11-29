@@ -15,7 +15,7 @@
  * persisted to `~/.deepspace/playwright-states/`), context creation, and
  * cleanup. No need to manage browser contexts manually.
  */
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { test, expect, loadAllTestAccounts } from 'deepspace/testing'
 import { captureBearer } from './helpers/auth'
 
@@ -577,6 +577,9 @@ test('session: lobby, pre-test, paced study, post-test, results for host and mem
     await expect.poll(() => page.getByTestId('test-question').count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(5)
   }
   await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+  // Kept for a human read of question quality (questions run on the fast tier, D30).
+  mkdirSync('test-results', { recursive: true })
+  writeFileSync('test-results/m5-pretest-questions.txt', (await alice.page.getByTestId('test-phase').innerText()) + '\n')
 
   async function answerAll(page: Page, choice: number) {
     const questions = page.getByTestId('test-question')
@@ -617,6 +620,7 @@ test('session: lobby, pre-test, paced study, post-test, results for host and mem
     await expect(page.getByTestId('countdown')).toHaveText(/^\d+:\d{2}$/)
   }
   await expect(bob.page.getByTestId('host-controls')).toHaveCount(0)
+  writeFileSync('test-results/m5-study-outline.txt', (await alice.page.getByTestId('study-outline').innerText()) + '\n')
 
   // 4. Alice advances a block; Bob's view follows. Bob reloads mid-block and
   // still sees that block with a running countdown inside its length.
