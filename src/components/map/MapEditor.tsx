@@ -4,7 +4,8 @@
  *   own committed positions, which the CanvasRoom never echoes back to me;
  * - add / rename (topic records) and delete / place / connect (canvas shapes);
  * - undo/redo, which are the canvas's per-peer stacks (layout only, D27);
- * - viewport reporting and peers' viewport rectangles.
+ * - viewport reporting and peers' viewport rectangles;
+ * - node colors from group confidence and my on-node rating (M4).
  *
  * The canvas and presence sockets are member-only (`realtime-routes.ts`).
  */
@@ -31,12 +32,15 @@ import {
   type LocalOverride,
   type Point,
 } from '@/lib/map-drag'
+import { useGroupConfidence } from '@/lib/use-group-confidence'
+import type { ConfidenceColor } from '@/lib/confidence'
 import type { Assessment } from '../../schemas/assessments-schema'
 import type { TeamMember } from '../../schemas/team-members-schema'
 import type { Topic } from '../../schemas/topics-schema'
 import { MapCanvas, type PeerViewport, type Selection } from './MapCanvas'
 import { MapToolbar } from './MapToolbar'
 import { UnplacedTray } from './UnplacedTray'
+import { COLOR_LABEL, SWATCH } from './confidence-styles'
 
 const VIEWPORT_THROTTLE_MS = 100
 
@@ -63,7 +67,9 @@ export function MapEditor({ groupId, canvas, topics }: MapEditorProps) {
   const [connectingFrom, setConnectingFrom] = useState<string | null>(null)
   const [connectKind, setConnectKind] = useState<EdgeKind>('prerequisite')
 
-  const map = useMemo(() => renderableMap(shapes, new Set(topics.keys())), [shapes, topics])
+  const topicIds = useMemo(() => new Set(topics.keys()), [topics])
+  const map = useMemo(() => renderableMap(shapes, topicIds), [shapes, topicIds])
+  const confidence = useGroupConfidence(groupId, topicIds)
 
   // My committed moves stay overridden until the server's view catches up:
   // a full resync (connect, any undo/redo of a move) carries the truth, and
@@ -291,6 +297,7 @@ export function MapEditor({ groupId, canvas, topics }: MapEditorProps) {
               Remove {map.duplicateNodeIds.length} duplicate node{map.duplicateNodeIds.length === 1 ? '' : 's'}
             </button>
           )}
+          <ConfidenceLegend />
           <span className="flex items-center gap-1">
             <svg width="24" height="8" aria-hidden>
               <line x1="0" y1="4" x2="18" y2="4" className="stroke-muted-foreground" strokeWidth="1.5" />
@@ -317,6 +324,10 @@ export function MapEditor({ groupId, canvas, topics }: MapEditorProps) {
         connectingFrom={connectingFrom}
         peerDragIds={new Set(peerDrags.keys())}
         peerViewports={peerViewports}
+        confidence={confidence.agg}
+        myRatings={confidence.mine}
+        ratingReady={confidence.ready}
+        onRate={confidence.rate}
         scrollRef={scrollRef}
         onScroll={reportViewport}
         onSelect={(s) => {
@@ -339,5 +350,21 @@ export function MapEditor({ groupId, canvas, topics }: MapEditorProps) {
         onDeleteForGood={(id) => void deleteForGood(id)}
       />
     </section>
+  )
+}
+
+const LEGEND: ConfidenceColor[] = ['red', 'yellow', 'green', 'unrated']
+
+/** Node colors = group confidence. */
+function ConfidenceLegend() {
+  return (
+    <span className="flex items-center gap-2" aria-label="Node color is the group's average confidence">
+      {LEGEND.map((c) => (
+        <span key={c} className="flex items-center gap-1">
+          <span aria-hidden className={`size-2.5 rounded-full ${SWATCH[c]}`} />
+          {COLOR_LABEL[c].toLowerCase()}
+        </span>
+      ))}
+    </span>
   )
 }
