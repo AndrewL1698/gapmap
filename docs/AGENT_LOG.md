@@ -396,3 +396,35 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **What you should verify by hand:**
 - [ ] Confirm the README's "What I verified/changed" draft.
 - [ ] After deploy: F1 to F5 in two browsers on live. Check that the landing page, nav and tab title say GapMap.
+
+## 2026-11-28 23:15 ET: Stretch 1, update my ratings from my post-test
+
+**What I did:**
+- At your request (thresholds agreed: under 50% red, under 80% yellow, otherwise green), built SPEC stretch 1 on `m6-polish` myself, without subagents (about 4 files).
+- `levelFromAccuracy` and `ratingUpdatesFromTest` in `src/lib/confidence.ts`, with 4 new unit tests.
+- `setLevel` on `useGroupConfidence` (create or update, never clear).
+- `UpdateRatingsPanel` on Results: previews each change ("Green → Red, 0/2 correct"), then "Update N ratings".
+- Only the member's own rows change (D35). No schema, action or RBAC change, and no AI calls.
+- Docs: D35, ARCHITECTURE §3 note, PLAN "Stretch 1" with a two-browser checklist, README (How to use, Left out, Next).
+
+**Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (114/114), `npm run build`, `npx deepspace test run` (smoke + api 16/16): all pass. No collab e2e for this feature (it would cost about 3 AI calls). Owner-billed AI calls: 0.
+
+**Not verified:** the panel in a real browser. That's the PLAN "Stretch 1" checklist, for you on live after deploy.
+
+**Deploy (23:14, with your OK):** ran `npx deepspace deploy` from the clean tree at `8af7cd9` (`m6-polish`). Live at https://gapmap-andrewl.app.space. Curl check on live: `/` serves the GapMap title, and `POST /api/actions/startStudy` without a token returns 401.
+
+## 2026-11-28 23:27 ET: README "Try it" guide and screenshots
+
+**What I did:**
+- You ran the Stretch 1 two-browser check on live, and it passed. I ticked PLAN and added it to the README's verified section.
+- README: a tagline and links at the top; a landing screenshot (`docs/screenshots/landing.png`, taken from the live URL with `npx playwright screenshot`, no sign-in); and a commented-out placeholder for `map.png` and `results.png`, which need a signed-in group, for you to capture.
+- New "Try it in 10 minutes" section: a two-browser walkthrough of F1 to F5 plus stretch 1, with how to copy and paste `tests/fixtures/syllabus.txt` and what to expect from it.
+
+**Commands run:** `npx playwright screenshot` against the live landing page. Docs only, no code change, no deploy needed. Owner-billed AI calls: 0.
+
+**What you should verify by hand:**
+- [x] Save `docs/screenshots/map.png` and `docs/screenshots/results.png`, then remove the comment markers in the README. (You saved them at 23:31. I checked them for personal details: none, only the test name "Alice". The README block is live.)
+
+## 2026-11-28 23:34 ET: follow-up PR for stretch 1 and the README
+
+PR #3 was merged at 23:05, before the stretch 1 and README commits landed on `m6-polish`. Opened a new PR to `main` with those commits plus your screenshots. You confirmed the README's "What I verified/changed" draft. The live deploy already runs stretch 1 (`8af7cd9`); the later commits are docs only.

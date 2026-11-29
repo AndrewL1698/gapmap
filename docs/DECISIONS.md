@@ -141,6 +141,10 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** check the lock only on re-render (M2 behaviour).
 - **Why:** a lock left by a crashed `generateMap` call goes stale after 3 minutes on the server (D24), but the syllabus panel stayed in "A member is generating the map…" until a reload. `GroupMap` now ticks `useNow(5000)` only while a lock exists, so the panel frees itself when the server would.
 
+## D35: Stretch 1: each member updates their own ratings from their own post-test
+- **Alternatives:** a server action that rewrites every member's rating from the group's accuracy; use the pre-test as well.
+- **Why:** confidence rows are `update: 'own'` (D3), so a member's self-rating is never overwritten by someone else. When each member applies their own results, the group mean (and the node color) moves on its own. Only the post-test counts, because it's measured after studying. Thresholds, agreed with you: under 50% correct → red, under 80% → yellow, otherwise green. Each topic gets only one or two questions per test, so the panel previews every change ("Green → Red, 0/2 correct") and applies only on a click. It uses `setLevel` (create or update, never clear), not `rate`, because `rate` clears on the same level (D28).
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|
