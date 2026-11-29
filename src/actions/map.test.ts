@@ -7,7 +7,8 @@ import type { ActionTools } from 'deepspace/worker'
 import type { Env } from '../../worker'
 import type { RawGenerator } from '../ai/generate'
 import type { SyllabusMap } from '../ai/syllabus-map'
-import { MAP_LOCK_STALE_MS, makeGenerateMap, type GenerateMapData } from './map'
+import { MAP_LOCK_STALE_MS } from '../lib/map-limits'
+import { makeGenerateMap, type GenerateMapData } from './map'
 
 type Row = { recordId: string; data: Record<string, unknown> }
 

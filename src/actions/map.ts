@@ -27,11 +27,8 @@ import {
   resolveMap,
   syllabusPrompt,
 } from '../ai/syllabus-map'
+import { SYLLABUS_MAX, SYLLABUS_MIN, isMapLockFresh } from '../lib/map-limits'
 
-export const SYLLABUS_MIN = 200
-export const SYLLABUS_MAX = 50_000
-/** A lock older than this is from a call that died; it no longer blocks. */
-export const MAP_LOCK_STALE_MS = 3 * 60_000
 
 const GenerateMapInput = z.object({
   groupId: z.string().min(1).max(100),
@@ -101,8 +98,7 @@ export function makeGenerateMap(
     if (await groupHasTopics(tools, groupId)) {
       return fail('This group already has a map.')
     }
-    const lockedAt = group.mapGenStartedAt ?? null
-    if (lockedAt && Date.now() - lockedAt < MAP_LOCK_STALE_MS) {
+    if (isMapLockFresh(group.mapGenStartedAt)) {
       return fail('Someone in your group is already generating the map.')
     }
 

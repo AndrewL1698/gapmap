@@ -1,6 +1,7 @@
 /**
- * /g/:groupId — the group shell: name, invite link, members.
- * Later milestones mount the map and sessions here.
+ * /g/:groupId — the group page: the map (or the syllabus panel while there
+ * are no topics) with a sidebar for the invite link and members.
+ * Sessions arrive in M5.
  *
  * Access: both queries go through the record room's `'team'` read rule, so a
  * non-member gets zero rows (the server sends nothing). "Not a member" and
@@ -13,6 +14,7 @@ import { useQuery } from 'deepspace'
 import { Badge, Button, Input } from '@/components/ui'
 import type { Group } from '../../../../schemas/groups-schema'
 import type { TeamMember } from '../../../../schemas/team-members-schema'
+import { GroupMap } from '@/components/map/GroupMap'
 
 export default function GroupPage() {
   const { groupId = '' } = useParams<{ groupId: string }>()
@@ -32,16 +34,23 @@ export default function GroupPage() {
   if (!group) return <NotAMember />
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-12 text-foreground">
+    <div className="mx-auto max-w-7xl px-6 py-8 text-foreground">
       <title>{`${group.name} · GapMap`}</title>
       <Link to="/groups" className="text-sm text-muted-foreground hover:text-foreground">
         ← All groups
       </Link>
-      <h1 data-testid="group-title" className="mb-8 mt-2 text-3xl font-bold tracking-tight">
+      <h1 data-testid="group-title" className="mb-6 mt-2 text-3xl font-bold tracking-tight">
         {group.name}
       </h1>
-      <InviteLink inviteCode={group.inviteCode} />
-      <MemberList groupId={group.groupId} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <main className="min-w-0">
+          <GroupMap group={group} />
+        </main>
+        <aside className="flex flex-col gap-6">
+          <InviteLink inviteCode={group.inviteCode} />
+          <MemberList groupId={group.groupId} />
+        </aside>
+      </div>
     </div>
   )
 }
@@ -76,7 +85,7 @@ function InviteLink({ inviteCode }: { inviteCode: string }) {
   }
 
   return (
-    <section className="mb-8 rounded-lg border border-border bg-card p-6">
+    <section className="rounded-lg border border-border bg-card p-5">
       <h2 className="text-base font-semibold">Invite link</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Anyone signed in who opens this link joins the group.
@@ -105,7 +114,7 @@ function MemberList({ groupId }: { groupId: string }) {
   })
 
   return (
-    <section className="rounded-lg border border-border bg-card p-6">
+    <section className="rounded-lg border border-border bg-card p-5">
       <h2 className="text-base font-semibold">
         Members{status === 'ready' ? ` (${records.length})` : ''}
       </h2>
