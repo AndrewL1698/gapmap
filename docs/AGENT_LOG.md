@@ -249,3 +249,15 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 
 **What you should verify by hand:**
 - [ ] Redeploy (needs your OK), then rerun PLAN M3 step 6.
+
+## 2026-11-28 22:02 ET: M3, peer viewport fades when idle
+
+**What I did:**
+- At your request, a peer's viewport box now fades out (1 s fade) after 3 s without movement, and comes back at once when they scroll again. This is `PeerViewportBox` in `MapCanvas.tsx`, which exposes a `data-active` attribute.
+- The edge chips ("<name> is looking above/below") don't fade, because they're the pointer to someone off-screen.
+- The e2e editing test now waits for the fade, scrolls Alice, and checks that the box comes back.
+- Your step 6 report earlier was probably from localhost, not the live site. You've confirmed the viewports work.
+
+**Commands run:** `npx tsc --noEmit`, `eslint`: pass. Unit tests: 33/33. `npx deepspace test run e2e --grep "map editing"`: pass (dev server stopped first, then restarted). Owner-billed AI calls: 1.
+
+**Not yet live:** this and the visibility fix (`9574e27`) need a redeploy, which needs your OK.

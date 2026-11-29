@@ -416,6 +416,12 @@ test('map editing: drag, rename, add, connect, delete, place, undo, viewports', 
   await expect(aliceViewport).toHaveCount(1, { timeout: 10_000 })
   await expect.poll(() => aliceViewport.evaluate((el) => (el as HTMLElement).style.top), { timeout: 10_000 }).toBe('150px')
   await expect(aliceViewport).toContainText(/\S/) // labelled with Alice's name
+  // It fades once Alice has been still for a few seconds, and comes back when she moves.
+  await expect(aliceViewport).toHaveAttribute('data-active', 'false', { timeout: 6_000 })
+  await alice.page.getByTestId('map-canvas').evaluate((el) => el.scrollTo({ top: 100 }))
+  await expect(aliceViewport).toHaveAttribute('data-active', 'true', { timeout: 5_000 })
+  await alice.page.getByTestId('map-canvas').evaluate((el) => el.scrollTo({ top: 150 }))
+  await expect.poll(() => aliceViewport.evaluate((el) => (el as HTMLElement).style.top), { timeout: 10_000 }).toBe('150px')
 
   // When Bob scrolls past Alice's view, a chip at the edge points to her,
   // and clicking it takes him there.

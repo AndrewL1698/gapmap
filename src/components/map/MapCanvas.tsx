@@ -308,27 +308,7 @@ export function MapCanvas(props: MapCanvasProps) {
 
           {/* Peers' views sit above the nodes (clicks pass through), tinted so they read at a glance. */}
           {peerViewports.map((v) => (
-            <div
-              key={v.userId}
-              data-testid="peer-viewport"
-              data-user-id={v.userId}
-              className="pointer-events-none absolute z-10 rounded-md border-2"
-              style={{
-                left: v.x,
-                top: v.y,
-                width: v.width,
-                height: v.height,
-                borderColor: v.color,
-                backgroundColor: `color-mix(in srgb, ${v.color} 7%, transparent)`,
-              }}
-            >
-              <span
-                className="absolute left-1 top-1 rounded px-1.5 py-0.5 text-xs font-medium text-white shadow-sm"
-                style={{ backgroundColor: v.color }}
-              >
-                {v.label}
-              </span>
-            </div>
+            <PeerViewportBox key={v.userId} viewport={v} />
           ))}
         </div>
       </div>
@@ -367,6 +347,50 @@ export function MapCanvas(props: MapCanvasProps) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** How long a peer's view stays shown after they last moved it. */
+const VIEWPORT_VISIBLE_MS = 3000
+
+/**
+ * A peer's view: shown while they move it, faded out once it has been still
+ * for a few seconds, so a parked peer doesn't tint the map for good. The edge
+ * chips (in `MapCanvas`) stay regardless, since they point off-screen.
+ */
+function PeerViewportBox({ viewport: v }: { viewport: PeerViewport }) {
+  const [active, setActive] = useState(true)
+  useEffect(() => {
+    setActive(true)
+    const timer = setTimeout(() => setActive(false), VIEWPORT_VISIBLE_MS)
+    return () => clearTimeout(timer)
+  }, [v.x, v.y, v.width, v.height])
+
+  return (
+    <div
+      data-testid="peer-viewport"
+      data-user-id={v.userId}
+      data-active={active}
+      className={cn(
+        'pointer-events-none absolute z-10 rounded-md border-2 transition-opacity',
+        active ? 'opacity-100 duration-150' : 'opacity-0 duration-1000',
+      )}
+      style={{
+        left: v.x,
+        top: v.y,
+        width: v.width,
+        height: v.height,
+        borderColor: v.color,
+        backgroundColor: `color-mix(in srgb, ${v.color} 7%, transparent)`,
+      }}
+    >
+      <span
+        className="absolute left-1 top-1 rounded px-1.5 py-0.5 text-xs font-medium text-white shadow-sm"
+        style={{ backgroundColor: v.color }}
+      >
+        {v.label}
+      </span>
     </div>
   )
 }
