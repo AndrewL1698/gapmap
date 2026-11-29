@@ -434,3 +434,92 @@ test('map editing: drag, rename, add, connect, delete, place, undo, viewports', 
   await expect.poll(() => bobMap.evaluate((el) => Math.round(el.scrollTop)), { timeout: 10_000 }).toBe(150)
   await expect(chip).toHaveCount(0)
 })
+
+// ── M4: confidence ──────────────────────────────────────────────────────────
+
+test('confidence: ratings combine per member, live, and persist', async ({ users }) => {
+  // One real, owner-billed AI call (~10 s) to get topics to rate.
+  test.setTimeout(240_000)
+  const [alice, bob] = await users(['Alice', 'Bob'])
+  const runId = Date.now().toString(36)
+  const g = await createGroupVia(alice.page, `Rate ${runId}`)
+  await bob.page.goto(g.invitePath)
+  await expect(bob.page).toHaveURL(new RegExp(`/g/${g.groupId}$`), { timeout: 15_000 })
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('weakest-empty')).toHaveText('Rate topics once the map exists.', { timeout: 15_000 })
+  }
+
+  await alice.page.getByTestId('syllabus-input').fill(syllabusText)
+  await expect(alice.page.getByTestId('generate-button')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('generate-button').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect.poll(() => page.getByTestId('topic-node').count(), { timeout: 90_000 }).toBeGreaterThanOrEqual(8)
+  }
+  const topicIds = await alice.page
+    .getByTestId('topic-node')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('data-topic-id')!))
+  const total = topicIds.length
+  const [x, y] = topicIds
+  const node = (page: import('@playwright/test').Page, topicId: string) =>
+    page.locator(`[data-testid="topic-node"][data-topic-id="${topicId}"]`)
+  const row = (page: import('@playwright/test').Page, topicId: string) =>
+    page.locator(`[data-testid="weakest-row"][data-topic-id="${topicId}"]`)
+
+  // Nothing rated: every node is grey and the sidebar counts all topics as unrated.
+  for (const page of [alice.page, bob.page]) {
+    await expect(node(page, x)).toHaveAttribute('data-confidence', 'unrated')
+    await expect(page.getByTestId('unrated-count')).toHaveAttribute('data-count', String(total))
+    await expect(page.getByTestId('weakest-row')).toHaveCount(0)
+  }
+
+  // Alice rates Y yellow from the sidebar's unrated list (Y: avg 1, 1 rater).
+  await alice.page.getByTestId('unrated-count').click()
+  const yUnrated = alice.page.locator(`[data-testid="unrated-row"][data-topic-id="${y}"]`)
+  await expect(yUnrated.getByTestId('rate-yellow')).toBeEnabled({ timeout: 15_000 })
+  await yUnrated.getByTestId('rate-yellow').click()
+  await expect(node(bob.page, y)).toHaveAttribute('data-confidence', 'yellow', { timeout: 10_000 })
+
+  // 1. Alice rates X red on the node, Bob rates it green in the sidebar. Both see yellow.
+  await expect(node(alice.page, x).getByTestId('rate-red')).toBeEnabled({ timeout: 15_000 })
+  await node(alice.page, x).getByTestId('rate-red').click()
+  await expect(row(bob.page, x)).toHaveAttribute('data-confidence', 'red', { timeout: 10_000 })
+  await expect(row(bob.page, x).getByTestId('rate-green')).toBeEnabled({ timeout: 15_000 })
+  await row(bob.page, x).getByTestId('rate-green').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(node(page, x)).toHaveAttribute('data-confidence', 'yellow', { timeout: 10_000 })
+    await expect(node(page, x)).toHaveAttribute('data-raters', '2')
+    await expect(row(page, x)).toHaveAttribute('data-confidence', 'yellow')
+    // A tie on avg 1: Y (1 rater) ranks above X (2 raters).
+    await expect(page.getByTestId('weakest-row').first()).toHaveAttribute('data-topic-id', y)
+    await expect(page.getByTestId('unrated-count')).toHaveAttribute('data-count', String(total - 2))
+  }
+  // The sidebar's rater and the node's rater show the same (my) rating.
+  await expect(row(bob.page, x).getByTestId('rate-green')).toHaveAttribute('aria-pressed', 'true')
+  await expect(node(bob.page, x).getByTestId('rate-green')).toHaveAttribute('aria-pressed', 'true')
+  await expect(node(alice.page, x).getByTestId('rate-red')).toHaveAttribute('aria-pressed', 'true')
+
+  // 2. Bob changes to red. Both see red, and X rises to the top of Weakest.
+  await node(bob.page, x).getByTestId('rate-red').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(node(page, x)).toHaveAttribute('data-confidence', 'red', { timeout: 10_000 })
+    await expect(node(page, x)).toHaveAttribute('data-raters', '2') // updated his row, not a second one
+    await expect(page.getByTestId('weakest-row').first()).toHaveAttribute('data-topic-id', x)
+  }
+
+  // 3. Alice refreshes. Her rating is still there, and Bob's didn't overwrite it.
+  await alice.page.reload()
+  await expect(node(alice.page, x)).toHaveAttribute('data-confidence', 'red', { timeout: 15_000 })
+  await expect(node(alice.page, x)).toHaveAttribute('data-raters', '2')
+  await expect(node(alice.page, x).getByTestId('rate-red')).toHaveAttribute('aria-pressed', 'true')
+  await expect(node(alice.page, y).getByTestId('rate-yellow')).toHaveAttribute('aria-pressed', 'true')
+  await alice.page.screenshot({ path: process.env.GAPMAP_SHOT ?? 'test-results/m4-confidence.png', fullPage: true })
+
+  // Clicking my current level clears it: Y goes back to grey and unrated for both.
+  await expect(node(alice.page, y).getByTestId('rate-yellow')).toBeEnabled({ timeout: 15_000 })
+  await node(alice.page, y).getByTestId('rate-yellow').click()
+  for (const page of [alice.page, bob.page]) {
+    await expect(node(page, y)).toHaveAttribute('data-confidence', 'unrated', { timeout: 10_000 })
+    await expect(page.getByTestId('unrated-count')).toHaveAttribute('data-count', String(total - 1))
+    await expect(page.getByTestId('weakest-row')).toHaveCount(1)
+  }
+})

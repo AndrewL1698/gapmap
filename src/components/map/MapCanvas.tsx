@@ -5,16 +5,20 @@
  * drag in progress under my own pointer. Every edit goes up as a callback to
  * `MapEditor`, which owns the canvas, presence and record writes.
  *
- * Text comes from `topics` records (DECISIONS D2). Confidence colours arrive
- * in M4 and will colour the whole node (border and a light fill), not a side
- * stripe.
+ * Text comes from `topics` records (DECISIONS D2). Each node's border and
+ * light fill show its group confidence (M4, `lib/confidence.ts`); unrated
+ * nodes are grey. My own rating is the small rater in the node's corner.
  */
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { cn } from '@/lib/utils'
 import { clampToCanvas, NODE_HEIGHT, NODE_WIDTH, type MapEdge, type TopicNode } from '@/lib/map-shapes'
 import type { Point } from '@/lib/map-drag'
+import { confidenceColor, describeConfidence, type MyRating, type TopicConfidence } from '@/lib/confidence'
+import type { ConfidenceLevel } from '../../schemas/confidence-schema'
 import type { Topic } from '../../schemas/topics-schema'
+import { ConfidenceRater } from './ConfidenceRater'
+import { NODE_TONE } from './confidence-styles'
 
 export type Selection = { kind: 'node'; nodeId: string; topicId: string } | { kind: 'edge'; edgeId: string } | null
 
@@ -40,6 +44,11 @@ interface MapCanvasProps {
   /** Nodes a peer is dragging right now. */
   peerDragIds: ReadonlySet<string>
   peerViewports: PeerViewport[]
+  /** Group confidence per topic; a missing topic is unrated. */
+  confidence: ReadonlyMap<string, TopicConfidence>
+  myRatings: ReadonlyMap<string, MyRating>
+  ratingReady: boolean
+  onRate: (topicId: string, level: ConfidenceLevel) => void
   scrollRef: RefObject<HTMLDivElement | null>
   onScroll: () => void
   onSelect: (selection: Selection) => void
@@ -70,6 +79,7 @@ interface Gesture {
 export function MapCanvas(props: MapCanvasProps) {
   const { nodes, edges, topics, canWrite, selection, editingTopicId, connectingFrom, peerDragIds, peerViewports } =
     props
+  const { confidence, myRatings, ratingReady, onRate } = props
   const gesture = useRef<Gesture | null>(null)
   const frame = useRef<number | null>(null)
   const [localDrag, setLocalDrag] = useState<({ nodeId: string } & Point) | null>(null)
@@ -261,6 +271,8 @@ export function MapCanvas(props: MapCanvasProps) {
             if (!topic) return null
             const selected = selection?.kind === 'node' && selection.nodeId === n.id
             const editing = editingTopicId === n.topicId
+            const group = confidence.get(n.topicId)
+            const tone = confidenceColor(group?.mean)
             return (
               <div
                 key={n.id}
@@ -269,14 +281,17 @@ export function MapCanvas(props: MapCanvasProps) {
                 data-node-id={n.id}
                 data-x={n.x}
                 data-y={n.y}
-                title={topic.summary || topic.title}
+                data-confidence={tone}
+                data-raters={group?.raters ?? 0}
+                title={`${topic.summary || topic.title}\nGroup confidence: ${describeConfidence(group)}`}
                 onPointerDown={(e) => onPointerDown(e, n)}
                 onPointerMove={onPointerMove}
                 onPointerUp={(e) => finish(e, n, false)}
                 onPointerCancel={(e) => finish(e, n, true)}
                 onDoubleClick={() => canWrite && props.onStartRename(n.topicId)}
                 className={cn(
-                  'absolute flex touch-none select-none flex-col justify-center overflow-hidden rounded-lg border border-border bg-card px-3 py-2 shadow-sm',
+                  'absolute flex touch-none select-none flex-col justify-between overflow-hidden rounded-lg border-2 px-3 py-1.5 shadow-sm',
+                  NODE_TONE[tone],
                   canWrite && !connectingFrom && 'cursor-grab active:cursor-grabbing',
                   selected && 'ring-2 ring-primary',
                   connectingFrom === n.topicId && 'ring-2 ring-primary ring-offset-2',
@@ -299,8 +314,19 @@ export function MapCanvas(props: MapCanvasProps) {
                     {topic.title}
                   </span>
                 )}
-                {topic.week != null && !editing && (
-                  <span className="mt-1 text-xs text-muted-foreground">Week {topic.week}</span>
+                {!editing && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-muted-foreground">
+                      {topic.week != null ? `Week ${topic.week}` : ''}
+                    </span>
+                    <ConfidenceRater
+                      size="sm"
+                      topicTitle={topic.title}
+                      level={myRatings.get(n.topicId)?.level}
+                      ready={ratingReady}
+                      onRate={(level) => onRate(n.topicId, level)}
+                    />
+                  </div>
                 )}
               </div>
             )

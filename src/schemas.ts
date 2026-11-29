@@ -14,6 +14,7 @@ import { groupsSchema } from './schemas/groups-schema'
 import { teamMembersSchema } from './schemas/team-members-schema'
 import { topicsSchema } from './schemas/topics-schema'
 import { assessmentsSchema } from './schemas/assessments-schema'
+import { confidenceSchema } from './schemas/confidence-schema'
 
 export const schemas: CollectionSchema[] = [
   usersSchema,
@@ -22,4 +23,5 @@ export const schemas: CollectionSchema[] = [
   teamMembersSchema,
   topicsSchema,
   assessmentsSchema,
+  confidenceSchema,
 ]
