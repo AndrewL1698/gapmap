@@ -114,11 +114,9 @@ Claude Code did the build; the running log is [`docs/AGENT_LOG.md`](docs/AGENT_L
 - It logged every task in `docs/AGENT_LOG.md`, deployed only after approval, and kept a count of owner-billed AI calls.
 
 ## What I verified/changed
-> Draft from the logs — confirm before submitting.
-
 - **M1 (local):** ran the two-browser checklist: create, invite link, sign-in prompt, join, live member list, refresh, non-member deep link with no group rows, bad invite code. Confirmed by hand that a `/groups` tab left open didn't show the joined group until refreshed (§9 #14).
 - **M2 (live):** ran the checklist on the live URL: generate with progress, B sees topics, assessments and nodes without a refresh, live assessment date edit, Generate panel gone for both.
-- **M3:** my viewport check found that peers couldn't see each other's view. The agent reproduced it, made the viewport a tinted labelled area with "looking above/below" chips, and at my request made it fade after 3 s idle. I confirmed viewports work. **The M3 checklist boxes in PLAN are still unticked.**
+- **M3:** my viewport check found that peers couldn't see each other's view. The agent reproduced it, made the viewport a tinted labelled area with "looking above/below" chips, and at my request made it fade after 3 s idle. I confirmed viewports work. The rest of M3 (drag, rename, add, connect, delete and place, undo, room gating) was checked by the two-browser e2e tests in `tests/collab.spec.ts` ("map editing: …" and "rooms: …"), not by hand, so the M3 boxes in PLAN stay unticked.
 - **M4 (local):** ran the confidence checklist: red + green shows yellow for both, a change re-ranks Weakest, ratings persist across a refresh without overwriting each other.
 - **M5 (live, 2026-11-28 ~22:55):** ran the session checklist end to end; all passed. Finding: an answer can't be changed after clicking. I kept that by design (D33) and the test now says "Answers lock when you click, so choose carefully."
 - **Stretch 1 (live, 2026-11-28 ~23:20):** ran the two-browser check: both rated a topic green, both answered its post-test questions wrong, A's update turned it yellow without changing B's rating, and B's update turned it red at the top of Weakest topics. Passed.
