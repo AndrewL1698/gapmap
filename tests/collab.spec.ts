@@ -415,4 +415,16 @@ test('map editing: drag, rename, add, connect, delete, place, undo, viewports', 
   const aliceViewport = bob.page.getByTestId('peer-viewport')
   await expect(aliceViewport).toHaveCount(1, { timeout: 10_000 })
   await expect.poll(() => aliceViewport.evaluate((el) => (el as HTMLElement).style.top), { timeout: 10_000 }).toBe('150px')
+  await expect(aliceViewport).toContainText(/\S/) // labelled with Alice's name
+
+  // When Bob scrolls past Alice's view, a chip at the edge points to her,
+  // and clicking it takes him there.
+  const bobMap = bob.page.getByTestId('map-canvas')
+  await bobMap.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+  const chip = bob.page.getByTestId('peer-viewport-chip')
+  await expect(chip).toHaveAttribute('data-direction', 'up', { timeout: 10_000 })
+  await bob.page.screenshot({ path: process.env.GAPMAP_SHOT ?? 'test-results/m3-viewport-chip.png' })
+  await chip.click()
+  await expect.poll(() => bobMap.evaluate((el) => Math.round(el.scrollTop)), { timeout: 10_000 }).toBe(150)
+  await expect(chip).toHaveCount(0)
 })

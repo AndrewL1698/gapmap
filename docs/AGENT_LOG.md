@@ -228,3 +228,24 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 
 **What you should verify by hand:**
 - [ ] PLAN M3 two-browser checklist on the live URL.
+
+## 2026-11-28 21:55 ET: M3 fix, peer viewports weren't noticeable
+
+**What happened:**
+- In your two-browser check (step 6), neither browser showed any sign of the other's scrolling.
+- I reproduced it on the live app with a temporary Playwright spec (deleted afterwards). The viewport messages *were* arriving: Bob received Alice's `canvas.viewport` frames and drew a rectangle at `top: 300px`. So the feature worked but couldn't be seen:
+  - The rectangle was exactly the peer's view size, so with similar windows it sat on the map box's edge.
+  - It was a thin light outline drawn *behind* the nodes.
+  - Nothing pointed to it once the peer scrolled away.
+
+**What I did:**
+- The peer view is now drawn above the nodes as a tinted, outlined area with a name label. Clicks pass through it.
+- When a peer's view starts above or below mine, a chip at that edge says "<name> is looking above ↑ / below ↓", and clicking it scrolls there.
+- The e2e editing test now scrolls Bob past Alice's view, checks for the chip, clicks it, and checks that Bob lands at Alice's scroll position. Screenshot: `test-results/m3-viewport-chip.png`.
+
+**Commands run:** `npx tsc --noEmit`, `eslint`, `npm run build`: pass. `npx deepspace test run all`: 33 unit and 21 Playwright tests pass (dev server stopped first). Owner-billed AI calls: 4 (1 live repro, 1 targeted run, 2 in the full run).
+
+**Lesson:** the e2e test only proved the element existed, not that a person would notice it. I now take a screenshot for any visual-presence feature.
+
+**What you should verify by hand:**
+- [ ] Redeploy (needs your OK), then rerun PLAN M3 step 6.
