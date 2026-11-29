@@ -15,7 +15,9 @@
  * persisted to `~/.deepspace/playwright-states/`), context creation, and
  * cleanup. No need to manage browser contexts manually.
  */
+import { readFileSync } from 'node:fs'
 import { test, expect, loadAllTestAccounts } from 'deepspace/testing'
+import { captureBearer } from './helpers/auth'
 
 // A machine that has never created test accounts is the normal state of a
 // fresh checkout, and there `users()` throws — turning "you have no pool yet"
@@ -219,4 +221,71 @@ test('groups: a bad invite code shows an error, not a spinner', async ({ users }
   await bob.page.goto('/join/AAAAAAAAAAAA')
   await expect(bob.page.getByTestId('join-error')).toBeVisible({ timeout: 15_000 })
   await expect(bob.page.getByTestId('join-error')).toContainText('not valid')
+})
+
+// ── M2: syllabus → AI → topics + assessments → nodes ───────────────────────
+
+const syllabusText = readFileSync(new URL('./fixtures/syllabus.txt', import.meta.url), 'utf8')
+
+test('map: generate from a syllabus, live for members, refusals', async ({ users, request }) => {
+  // One real, owner-billed AI call (~10 s).
+  test.setTimeout(240_000)
+  const [alice, bob] = await users(['Alice', 'Bob'])
+  const runId = Date.now().toString(36)
+  const aliceBearer = captureBearer(alice.page)
+  const bobBearer = captureBearer(bob.page)
+
+  const g = await createGroupVia(alice.page, `Map ${runId}`)
+  // Bob makes an action call of his own (so we have his token) and is not in Alice's group.
+  await createGroupVia(bob.page, `Bob solo ${runId}`)
+
+  // A non-member who knows the groupId is refused before any AI call.
+  const outsider = await request.post('/api/actions/generateMap', {
+    headers: { authorization: bobBearer() },
+    data: { groupId: g.groupId, syllabusText },
+  })
+  expect(await outsider.json()).toEqual({ success: false, error: "You're not a member of this group." })
+
+  // Bob joins and waits on the group page; both see the paste panel.
+  await bob.page.goto(g.invitePath)
+  await expect(bob.page).toHaveURL(new RegExp(`/g/${g.groupId}$`), { timeout: 15_000 })
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('syllabus-panel')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('assessments-empty')).toBeVisible({ timeout: 15_000 })
+  }
+
+  // Alice generates; she sees progress, Bob sees that someone else is generating.
+  await alice.page.getByTestId('syllabus-input').fill(syllabusText)
+  await expect(alice.page.getByTestId('generate-button')).toBeEnabled({ timeout: 15_000 })
+  await alice.page.getByTestId('generate-button').click()
+  await expect(alice.page.getByTestId('generate-progress')).toBeVisible()
+  await expect(bob.page.getByTestId('generating-elsewhere')).toBeVisible({ timeout: 8_000 })
+
+  // Both get the map without a refresh: 8 to 15 nodes, some edges, no panel.
+  for (const page of [alice.page, bob.page]) {
+    await expect(page.getByTestId('map-canvas')).toBeVisible({ timeout: 90_000 })
+    await expect
+      .poll(() => page.getByTestId('topic-node').count(), { timeout: 30_000 })
+      .toBeGreaterThanOrEqual(8)
+    expect(await page.getByTestId('topic-node').count()).toBeLessThanOrEqual(15)
+    await expect.poll(() => page.getByTestId('map-edge').count(), { timeout: 15_000 }).toBeGreaterThan(0)
+    await expect(page.getByTestId('syllabus-panel')).toHaveCount(0)
+    await expect(page.getByTestId('assessment-row').first()).toBeVisible({ timeout: 15_000 })
+  }
+  expect(await bob.page.getByTestId('topic-node').count()).toBe(await alice.page.getByTestId('topic-node').count())
+
+  // Bob edits the first assessment's date; Alice sees it live.
+  const bobRow = bob.page.getByTestId('assessment-row').first()
+  const assessmentId = await bobRow.getAttribute('data-assessment-id')
+  await bobRow.getByTestId('assessment-date').fill('2026-12-03')
+  await expect(
+    alice.page.locator(`[data-assessment-id="${assessmentId}"]`).getByTestId('assessment-date'),
+  ).toHaveValue('2026-12-03', { timeout: 15_000 })
+
+  // Generating again on a group that has a map is refused.
+  const again = await request.post('/api/actions/generateMap', {
+    headers: { authorization: aliceBearer() },
+    data: { groupId: g.groupId, syllabusText },
+  })
+  expect(await again.json()).toEqual({ success: false, error: 'This group already has a map.' })
 })

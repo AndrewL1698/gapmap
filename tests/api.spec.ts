@@ -16,7 +16,7 @@ test.describe('API tests', () => {
     // If the app loaded and connected, the WS endpoint works
   })
 
-  for (const name of ['createGroup', 'joinGroup']) {
+  for (const name of ['createGroup', 'joinGroup', 'generateMap']) {
     test(`action ${name} returns 401 without a token`, async ({ request }) => {
       const res = await request.post(`/api/actions/${name}`, { data: {} })
       expect(res.status()).toBe(401)

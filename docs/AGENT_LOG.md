@@ -107,3 +107,46 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 **Commands run:** `npx tsc --noEmit` (pass); `npx playwright test -c tests/spike.config.ts` ×2 (temporary config, deleted). Two owner-billed AI calls.
 **What you should verify by hand:**
 - [ ] Nothing yet; this is covered by the M2 checklist.
+
+## 2026-11-28 19:34 ET: M2, syllabus → AI → topics + assessments → nodes on canvas (steps 2 to 6)
+**What I did:**
+- **Schemas:** added `topics` and `assessments` (ARCHITECTURE §3), plus `groups.mapGenStartedAt` as a generation lock (D24). The owner's `groups` update is now limited to `writableFields: ['name']`.
+- **`generateMap` action** (`src/actions/map.ts`):
+  - Order of work: membership check → refuse if the group has topics → refuse if the lock is fresh → take the lock → AI → `resolveMap` → re-check for 0 topics → write topics, then assessments, with keys mapped to recordIds → roll back if a write fails → release the lock in a `finally`.
+  - The model call is injected, so the unit tests drive the action with in-memory tools and a fake model.
+- **Group page:**
+  - Wide layout: the map on the left; Assessments, Invite link and Members in the sidebar.
+  - `GroupMap` owns `useCanvas('group:<id>')` and the generation state, and places the nodes once `canWrite` is true. Placement is idempotent.
+  - `SyllabusPanel`: character count, Generate disabled until the canvas is writable, elapsed-time progress, an inline error with Retry, and "A member is generating…" from the live lock.
+  - `MapCanvas`: read-only nodes and edges, arrowheads on prerequisite edges, related edges dashed, orphans and duplicate nodes skipped.
+  - `AssessmentsPanel`: title saved on blur or Enter, a date input with Clear, and a covered-topics checklist popover.
+- **Layout fix after a screenshot:** five week columns per band overflowed the map area at 1440 px, so it's now three.
+- **Tests:**
+  - Unit: 23 tests across 6 files.
+  - `api.spec.ts`: `generateMap` returns 401 without a token.
+  - `collab.spec.ts`, M2 test:
+    - A non-member's call is refused (bearer captured by the new `tests/helpers/auth.ts`).
+    - Bob joins. Alice generates and sees progress, while Bob sees "generating elsewhere".
+    - Both see 8 to 15 nodes plus edges and assessments with no refresh, and the panel is gone.
+    - Bob edits a date and Alice sees it live.
+    - A second `generateMap` is refused.
+- **Docs:** D24; ARCHITECTURE §3, §4 and §5.2.
+
+**Files touched:**
+- New: `src/schemas/topics-schema.ts`, `src/schemas/assessments-schema.ts`, `src/actions/map.ts` (+ test), `src/lib/map-limits.ts`, `src/lib/map-shapes.ts` (+ test), `src/components/map/{GroupMap,SyllabusPanel,MapCanvas,AssessmentsPanel}.tsx`, `src/ai/*.test.ts`, `tests/helpers/auth.ts`
+- Changed: `src/schemas.ts`, `src/schemas/groups-schema.ts`, `src/actions/index.ts`, `src/pages/(app)/(protected)/g/[groupId].tsx`, `tests/collab.spec.ts`, `tests/api.spec.ts`, docs
+
+**Assumptions made:**
+- ~40 record-room subrequests per `generateMap` (no batch create in the action tools) is within the platform's Workers subrequest limit. Not verified on deploy yet.
+- The canvas route is still ungated until M3, as planned.
+
+**Commands run:**
+- `npx tsc --noEmit` (pass), `npm run test:unit` (23/23), `npm run build` (pass).
+- `lintSchemaSet`/`lintSchemas` from `deepspace/worker` on all schemas: no warnings (temporary test, removed).
+- **Playwright: all 17 tests pass**, but run with `npx playwright test -c tests/local.config.ts` against your dev server on :5173. `npx deepspace test run` refuses to start a second Vite while yours is running, and I didn't stop your server. `tests/local.config.ts` is uncommitted.
+- Owner-billed AI calls: about 5 in total (spike ×2, screenshot run, e2e runs).
+
+**What you should verify by hand:**
+- [ ] PLAN M2 two-browser checklist (local or live after deploy).
+- [ ] Failure path: in dev, temporarily set `MODEL_ID` in `src/ai/generate.ts` to an invalid id. Generate should show progress, then the inline error and Retry (after two attempts), never a stuck spinner. Then revert. Covered by unit tests only (`generate.test.ts`, `map.test.ts`).
+- [ ] Optional: stop your dev server and run `npx deepspace test run all` once, so the official runner also passes.

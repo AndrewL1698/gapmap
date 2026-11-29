@@ -95,6 +95,10 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** change `src/server/action-routes.ts` to return 400 when an action fails.
 - **Why:** the scaffold route always returns the `ActionResult` body with 200 (`/guides/server-actions#action-return-shape`). Only 401 (no or invalid token) and 404 (unknown action) are HTTP errors. Changing the shared route for one acceptance line isn't worth diverging from the SDK contract. The client helper `src/lib/actions.ts` handles both paths. This supersedes PLAN M1's "4xx for a bad code".
 
+## D24: A generation lock on the group row (`groups.mapGenStartedAt`)
+- **Alternatives:** rely on the 0-topics check alone; a separate locks collection; a JobRoom.
+- **Why:** the 0-topics check can't stop two members who click Generate within the same ~10 s model call. Both would pass, which means a duplicate map and a double owner-billed call. `generateMap` refuses while the lock is under 3 minutes old, sets it before the AI call, re-checks for 0 topics before writing, and clears it in a `finally`. A lock older than 3 minutes counts as stale, so a crashed call can't block the group for good. Because every member's `groups` row updates live, the same column lets other members see "A member is generating the map…" for free. The check-then-set isn't atomic (there's no compare-and-set in the action tools), but the window is two record-room round trips instead of a whole model call. The owner's `groups` update is narrowed to `writableFields: ['name']` so a client can't touch the lock.
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|

@@ -45,8 +45,9 @@ All columns are under `record.data`. `R/C/U/D` = read/create/update/delete for `
 | groupId | text | plain | required, immutable (= recordId; teamField) |
 | name | text | plain | required |
 | inviteCode | text | plain | required, immutable (12-char random, URL-safe) |
+| mapGenStartedAt | number | plain | nullable; epoch ms. `generateMap`'s lock (D24), written only by the action |
 
-`teamField: 'groupId'`. R `'team'` · C `false` · U `'own'` (creator = owner) · D `false`.
+`teamField: 'groupId'`. R `'team'` · C `false` · U `'own'` (creator = owner) + `writableFields: ['name']` · D `false`.
 Owner = `createdBy`. Actions act as the caller, so `createdBy` is the caller (verified in M1, §9 #16).
 
 ### `team_members`
@@ -160,7 +161,7 @@ There is **no stored `correct` column**: correctness is computed from `questions
   - **Drag:** local drag state overrides the shape's x/y while the pointer is down. `moveShape` is sent on each animation frame so peers see it live, plus once on pointer-up. This is needed because `moveShape`/`resizeShape`/`updateShape` broadcast only to *other* peers.
   - **Undo/redo:** `undo()`/`redo()` from the hook, per peer.
 - **Orphan tolerance:** topic shapes whose topic record is gone are not rendered. Edges render only if both ends are rendered. Two shapes for the same topic (a race) render the oldest and show a "clean up duplicates" action.
-- **Initial layout after generation:** done by the client that ran `generateMap`, from the action's response. Columns by `week` (unknown week in a final column), rows in AI order, 260×120 px grid. There's no documented server-side way to write canvas shapes (see §9).
+- **Initial layout after generation:** done by the client that ran `generateMap`, from the action's response. Columns by `week` (unknown week in a final column), rows in AI order, 260×120 px grid, wrapped into bands of 3 week columns so the map fits the page width. Placement waits for `canWrite` and skips topics that already have a node and edges that already exist, so it is idempotent. If the generating tab closes before placing, the topics stay unplaced (M3's tray recovers them). There's no documented server-side way to write canvas shapes (see §9).
 - **Viewports:** `setViewport` throttled on pan/zoom. Peers' viewports (filtered to `userId !== me`) are drawn as outlined rectangles labelled with `getUserColor(userId)` plus the member name from `team_members`.
 - **`canWrite`:** every edit control is disabled until `canWrite` is true, because mutations silently no-op otherwise.
 
@@ -182,7 +183,7 @@ Every action starts with `requireMember(tools, groupId, userId)` unless noted. E
 |---|---|---|---|---|
 | `createGroup` | `{name}` (1 to 80 chars) | signed in | `groups` row (recordId = groupId, random inviteCode) + `team_members` owner row | `{groupId, inviteCode}` |
 | `joinGroup` | `{inviteCode}` | signed in; code exists | `team_members` row (idempotent if already a member) | `{groupId}`. The client then does a **full navigation** (see §9 #14) |
-| `generateMap` | `{groupId, syllabusText}` (200 to 50,000 chars) | member; group has **0 topics** | AI §6.1 → `topics` + `assessments` rows | `{topics:[{topicId,key,title,week}], edges:[{fromTopicId,toTopicId,kind}]}` for client layout |
+| `generateMap` | `{groupId, syllabusText}` (200 to 50,000 chars) | member; group has **0 topics**; no fresh lock (`groups.mapGenStartedAt` < 3 min old, D24) | take lock → AI §6.1 → re-check 0 topics → `topics` + `assessments` rows (rolled back if a write fails) → release lock in `finally` | `{topics:[{topicId,title,week}], edges:[{fromTopicId,toTopicId,kind}]}` for client layout |
 | `createSession` | `{groupId, assessmentId, durationMin∈{30,60,90}}` | member; assessment in group | `sessions` row, phase `lobby`, hostId = caller | `{sessionId}` |
 | `startPreTest` | `{sessionId}` | caller is host; phase `lobby`; aiStatus ≠ `generating` | aiStatus `generating` → AI §6.2 → `questions` rows (pre + post) → phase `pretest`, aiStatus `idle` | `{ok}` |
 | `startStudy` | `{sessionId}` | caller is host; phase `pretest`; aiStatus ≠ `generating` | aggregate answers → AI §6.3 → normalise minutes → `outline`, phase `study`, index 0, `blockStartedAt = Date.now()` | `{ok}` |
@@ -194,7 +195,7 @@ On AI failure (after one retry): set `aiStatus: 'failed'`, set `aiError`, leave 
 - `study → posttest`
 - `posttest → results`
 
-`generateMap` has no `sessions.aiStatus` to drive its UI. The calling client shows the progress and error state, and the action is synchronous.
+`generateMap` has no `sessions.aiStatus` to drive its UI. The calling client shows the progress and error state, and the action is synchronous. Other members see the lock on the live `groups` row and show "A member is generating the map…".
 
 ## 6. AI flows
 
