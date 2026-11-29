@@ -207,7 +207,7 @@ On AI failure (after one retry): set `aiStatus: 'failed'`, set `aiError`, leave 
 `src/ai/generate.ts` exports `generateStructured(env, schema, {system, prompt})`:
 ```ts
 const ai = createDeepSpaceAI(env, 'anthropic')           // no authToken → owner pays
-const model = getDeepSpaceAIModel(MODEL_ID)               // catalog check, MODEL_ID = 'claude-sonnet-5-5'
+const model = catalogModel(tier)                          // from DEEPSPACE_AI_MODELS by tier (D30): balanced = Sonnet 5.5, fast = Haiku 5.5
 // generateObject is deprecated in ai@7 → generateText + Output.object
 const { output } = await generateText({ model: ai(model.id), output: Output.object({ schema }), instructions, prompt,
   maxOutputTokens: 8000, providerOptions: { anthropic: { effort: 'low' } } })   // `system` is deprecated in ai@7
@@ -338,3 +338,4 @@ No payments (see DECISIONS, Excluded features). Known gap: no per-group daily ca
 | 30 | The mover's own `shapes` reflects its `moveShape` | `index.js` `useCanvas` (no local apply); room broadcasts with the sender excluded | **CONTRADICTED** (M3): the mover keeps a local override (`lib/map-drag.ts`) |
 | 31 | Canvas undo stacks survive a reconnect | `worker.js` CanvasRoom `onDisconnect` deletes the user's stacks | **CONTRADICTED**: a refresh starts a fresh history (D27) |
 | 32 | `userBound` stamps the caller and keeps it on update; `uniqueOn` refuses a second row | `worker.js` `putRecord` (~1543: create sets `userBound` columns to the caller; ~1553: update keeps the stored value; ~1635: `Duplicate: …` refusal) | **VERIFIED from source** (M4). The e2e test shows two members' ratings stay separate across a refresh; forged-id and duplicate creates aren't exercised from the browser |
+| 33 | `useQuery(..., { where: { recordId } })` stays live | `worker.js` ~2282 (initial query supports `_row_id`); ~2345 `recordMatchesSubscription` compares `record.data[field]`, and `recordId` isn't in `data` | **CONTRADICTED from source** (M5): it loads once and misses updates, so the session page queries unfiltered and finds the row client-side (D31) |

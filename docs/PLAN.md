@@ -102,11 +102,12 @@ Planning started 2026-11-28 18:10 ET. Due 23:59 ET. Each milestone ends **commit
 - [x] A refreshes. A's rating is still there, and B's rating didn't overwrite A's.
 
 ## M5: Sessions (timebox: 22:00 to 23:15)
-**Build:**
-- Schemas `sessions`, `questions`, `answers`.
-- Actions `createSession`, `startPreTest`, `startStudy`.
-- Lobby with `usePresenceRoom('group:<id>')`.
-- Test UI, study view (current block + countdown from `blockStartedAt`), host controls, results table.
+**Build:** (done 22:40 on `m5-sessions`, built by three parallel subagents against a contract commit; see AGENT_LOG)
+- [x] Schemas `sessions`, `questions`, `answers`.
+- [x] Actions `createSession`, `startPreTest`, `startStudy`.
+- [x] Lobby with `usePresenceRoom('group:<id>')`.
+- [x] Test UI, study view (current block + countdown from `blockStartedAt`), host controls, results table. Route `/s/:sessionId` (D31).
+- [x] AI models from the SDK catalog by tier; questions on Haiku 5.5 (D30).
 
 **Acceptance:**
 - Only the host sees and can use the phase controls. A non-host `put` on the session is refused.

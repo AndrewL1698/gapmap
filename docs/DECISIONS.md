@@ -120,6 +120,19 @@ Tradeoff log. Each entry gives the decision, the alternatives, and why. New entr
 - **Alternatives:** delete every rating when the topic is deleted for good.
 - **Why:** `confidence` delete is `'own'`, so a member can't remove other members' rows (and an action for this cleanup isn't worth it). `aggregateConfidence` only counts rows whose topic exists, so leftovers are invisible and harmless.
 
+## D30: AI models come from the SDK catalog by tier; questions run on the fast tier
+- **Alternatives:** a hardcoded model id (the M2 `MODEL_ID` constant); Sonnet for every call.
+- **Why:** `catalogModel(tier)` (`src/ai/generate.ts`) picks the current, non-legacy Anthropic model with that `recommendation` from `DEEPSPACE_AI_MODELS` and double-checks it with `getDeepSpaceAIModel`. In `deepspace@0.44.2`, `balanced` = Claude Sonnet 5.5 (map, study outline) and `fast` = Claude Haiku 5.5 (session questions). Questions are short and fully specified, and the Zod schema plus `checkQuestions` still reject bad output and retry once. A unit test pins today's mapping, so an SDK upgrade that moves a tier is reviewed rather than silent.
+- **Evidence:** M5 e2e run: Haiku wrote 5 valid pre-test questions (12.9 s, first attempt), all correct on a human read (`test-results/m5-pretest-questions.txt`). One sample only.
+
+## D31: Session work lives on its own route, `/s/:sessionId`
+- **Alternatives:** a panel inside the group page.
+- **Why:** the group page is already map + sidebar; a session is a full-screen, phase-driven view. The group page gets a sessions panel (start a session, open a member's lobby). The session page loads `sessions` unfiltered and finds the row by recordId on the client, because a `where: { recordId }` subscription loads once but never matches live updates (ARCHITECTURE §9 #33). `'team'` RBAC still limits the rows to my groups.
+
+## D32: Session AI lock has no stale timeout (known gap)
+- **Alternatives:** a `generationStartedAt` column with a 3-minute staleness rule, like D24.
+- **Why:** time. `withAiLock` (`src/actions/sessions.ts`) marks the session `failed` on any refusal or thrown error, so Retry works in every case except the worker itself dying mid-call; then the session stays `generating` and the host must start a new session. A no-topics refusal happens before the lock, so the session stays idle in the lobby with the message shown to the host.
+
 ## Excluded features
 | Feature | Why left out |
 |---|---|

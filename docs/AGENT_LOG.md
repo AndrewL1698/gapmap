@@ -323,3 +323,29 @@ The coding agent (Claude Code) appends one entry at the end of every task. Newes
 - Committed only `docs/PLAN.md` and this log on `m5-sessions`. The M5 work in progress (untracked files) was left alone.
 
 **What you should verify by hand:** nothing. This was docs only.
+
+## 2026-11-28 22:40 ET: M5, live study sessions (parallel subagents)
+
+**What I did:**
+- At your request, built M5 with three subagents working at once in this checkout on branch `m5-sessions`. First I committed a contract (`e211379`): the three schemas plus typed stubs for the AI modules, `src/lib/session.ts` and the actions, so each agent coded against fixed signatures and owned separate files. I reviewed and committed each agent's work.
+  - Agent A: `src/ai/session-questions.ts`, `src/ai/study-outline.ts` (prompts, checks, option shuffle with `correctIndex` fix-up, minute normalisation) + 33 tests.
+  - Agent B: `src/actions/sessions.ts` (host, phase and `aiStatus` checks, `failed` + `aiError` with Retry, idempotent question writes), `src/lib/session.ts` (countdown, per-topic accuracy, results rows), `src/test/fake-tools.ts` (moved out of `map.test.ts`), 401 cases in `api.spec.ts` + 32 tests.
+  - Agent C: `/s/:sessionId` page and `src/components/session/*` (lobby with presence, pre/post-test, paced study with countdown, host controls, results with question review, start form, sessions panel on the group page) + the two-browser e2e spec.
+- At your request, AI models are now resolved from the SDK catalog by tier (`catalogModel`, D30): map and outline on Sonnet 5.5, questions on Haiku 5.5. Zod validation and the single retry are unchanged.
+- Docs: D30–D32, ARCHITECTURE §6 snippet and §9 #33, PLAN M5 build ticked.
+
+**Files touched:** `src/schemas/{sessions,questions,answers}-schema.ts`, `src/schemas.ts`, `src/ai/{session-questions,study-outline,generate}.ts` (+ tests), `src/lib/session.ts` (+ test), `src/actions/{sessions,index,map}.ts`, `src/actions/{sessions,map}.test.ts`, `src/test/fake-tools.ts`, `src/pages/(app)/(protected)/s/[sessionId].tsx`, `src/pages/(app)/(protected)/g/[groupId].tsx`, `src/components/session/*`, `tests/{api,collab}.spec.ts`, docs.
+
+**Assumptions made:**
+- The lobby's "present" list is the group's presence room, so it also counts members on the group page. The page says so.
+- A no-topics assessment is refused before the AI lock (session stays in the lobby, no Retry).
+- Known gap D32: if the worker dies mid-AI-call, the session stays `generating`.
+
+**Commands run:** `npx tsc --noEmit`, `npx eslint .`, `npm run build`: pass. `npx vitest run`: 110/110. Stopped your dev server on :5173 (you approved). `npx deepspace test run` (smoke + api): 16/16, including the three new 401 cases. `npx deepspace test run e2e --grep "session:"`: 1/1 in 33 s, ESLint 0 warnings. You chose this targeted run over the full suite to save credits, so the M2–M4 e2e specs were not rerun after M5. Owner-billed AI calls: 3 (map on Sonnet 5.5, 9.6 s; questions on Haiku 5.5, 12.9 s; outline on Sonnet 5.5, 3.6 s; each first attempt).
+
+**Quality read:** the 5 Haiku pre-test questions (`test-results/m5-pretest-questions.txt`) are all correct with plausible distractors. The outline put Integration by Parts first (16 min), then the FTC review (14 min); total 30.
+
+**Not verified:**
+- A non-host `put` on the session being refused is enforced by RBAC (`update: 'own'` + `writableFields`) but no test sends one; the UI hides the controls.
+- That each stored `correctIndex` matches the right option (the results screen wasn't captured).
+- Not deployed. The PLAN M5 two-browser checklist is still to do on the live URL.
